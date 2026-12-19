@@ -5,7 +5,7 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_all
 
 block_cipher = None
-APP_ROOT = Path(SPECPATH).resolve().parent.parent
+APP_ROOT = Path(SPECPATH).resolve().parent
 APP_PY = APP_ROOT / "app" / "OYA_Core.py"
 ASSETS = APP_ROOT / "app" / "assets"
 
