@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Generate OYA CORE brand PNG and Windows ICO from the checked-in SVG."""
+"""Generate OYA CORE brand PNG and a classic Windows ICO from the SVG source."""
 from pathlib import Path
+import os
 import struct
-from PySide6.QtCore import QByteArray, QBuffer, QIODevice, Qt
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication, QImage, QPainter
 from PySide6.QtSvg import QSvgRenderer
 
@@ -13,7 +15,7 @@ PNG = ASSETS / "oya_logo.png"
 ICO = ASSETS / "oya_icon.ico"
 
 def main():
-    app = QGuiApplication.instance() or QGuiApplication([])
+    _app = QGuiApplication.instance() or QGuiApplication([])
     renderer = QSvgRenderer(str(SOURCE))
     if not renderer.isValid():
         raise SystemExit(f"Invalid SVG brand asset: {SOURCE}")
@@ -27,17 +29,22 @@ def main():
         raise SystemExit("Could not write oya_logo.png")
 
     icon_image = image.scaled(256, 256, Qt.AspectRatioMode.IgnoreAspectRatio,
-                              Qt.TransformationMode.SmoothTransformation)
-    data = QByteArray()
-    buffer = QBuffer(data)
-    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    icon_image.save(buffer, "PNG")
-    buffer.close()
-    png_bytes = bytes(data)
-    # Vista+ ICO entries may contain a PNG-compressed 256x256 image.
-    header = struct.pack("<HHH", 0, 1, 1)
-    entry = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(png_bytes), 22)
-    ICO.write_bytes(header + entry + png_bytes)
+                              Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_ARGB32)
+    width = height = 256
+    xor_rows = bytearray()
+    and_rows = bytearray()
+    for y in range(height - 1, -1, -1):
+        for x in range(width):
+            c = icon_image.pixelColor(x, y)
+            xor_rows.extend((c.blue(), c.green(), c.red(), c.alpha()))
+    mask_stride = ((width + 31) // 32) * 4
+    and_rows.extend(bytes(mask_stride * height))
+    dib_header = struct.pack("<IiiHHIIiiII", 40, width, height * 2, 1, 32,
+                             0, len(xor_rows) + len(and_rows), 0, 0, 0, 0)
+    dib = dib_header + xor_rows + and_rows
+    ico_header = struct.pack("<HHH", 0, 1, 1)
+    directory = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32, len(dib), 22)
+    ICO.write_bytes(ico_header + directory + dib)
     print(f"Generated {PNG} and {ICO}")
 
 if __name__ == "__main__":
