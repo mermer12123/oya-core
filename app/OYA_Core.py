@@ -353,6 +353,8 @@ class StudioAgentWorker(QThread):
                 '{"action":"create_part","payload":{"parent_path":"game/Workspace","name":"...","position":[0,5,0],"size":[4,1,4],"anchored":true}} veya '
                 '{"action":"set_property","payload":{"path":"...","property":"Name|Anchored|CanCollide|Transparency|Reflectance|Material","value":"..."}} veya '
                 '{"action":"final","message":"Kullanıcıya Türkçe sonuç"}. '
+                "create_instance ile Part, Model, Folder, ScreenGui, Frame, TextLabel, TextButton, ImageLabel, UIListLayout ve UICorner gibi nesneler oluşturabilirsin. "
+                "Vector3, Color3 ve UDim2 değerlerinde __type ve value alanlarını içeren türlendirilmiş nesneler kullan. "
                 "Önce mevcut yapıyı incele, sonra değişiklik yap. Script değiştirmeden önce kaynak kodunu oku. "
                 "Bir adımın sonucunu aldıktan sonra devam et; en fazla 7 araç adımı kullan. "
                 "Silme, oyun yayınlama, hesap/şifre işlemi, satın alma veya dış ağa erişim yapma. "
@@ -648,7 +650,7 @@ class OYAWindow(QMainWindow):
 
     def build_studio_page(self):
         page, layout = self._page_shell("OYA CORE  /  ROBLOX STUDIO", "Studio kontrol merkezi",
-            "OYA, Roblox Studio eklentisi üzerinden Explorer'ı okuyabilir, scriptleri inceleyebilir ve proje öğeleri oluşturabilir.")
+            "OYA, Roblox Studio eklentisi üzerinden Explorer'ı okuyabilir, scriptleri inceleyebilir ve proje öğeleri oluşturabilir. İlk bağlantıda Studio izin penceresi açılırsa localhost bağlantısına izin ver.")
         panel = QFrame(); panel.setObjectName("panel")
         pl = QVBoxLayout(panel); pl.setContentsMargins(20, 18, 20, 18); pl.setSpacing(12)
         self.studio_status = QLabel("Bağlantı kurulmadı. Önce eklentiyi yükle.")
@@ -958,8 +960,8 @@ class OYAWindow(QMainWindow):
         self.send_btn.setEnabled(True)
 
     def closeEvent(self, event):
-        if self.worker and self.worker.isRunning():
-            QMessageBox.warning(self, "OYA calisiyor", "Model yanit uretirken uygulamayi kapatmadan once islemin bitmesini bekle.")
+        if (self.worker and self.worker.isRunning()) or (self.studio_worker and self.studio_worker.isRunning()):
+            QMessageBox.warning(self, "OYA calisiyor", "OYA bir islem yuruturken uygulamayi kapatmadan once islemin bitmesini bekle.")
             event.ignore()
         else:
             self.studio_bridge.stop()
