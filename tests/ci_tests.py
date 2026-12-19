@@ -321,6 +321,26 @@ def test_studio_bridge_roundtrip():
         bridge.stop()
 
 
+
+# OYA PRIME initial coordinator: one public identity, hidden specialists.
+def test_oya_prime_task_routing():
+    from oya_prime import OyaPrime, PUBLIC_MODEL_NAME
+
+    prime = OyaPrime()
+    assert PUBLIC_MODEL_NAME == "OYA CORE 1.0"
+    assert prime.plan("Merhaba").expert == "general"
+    studio = prime.plan("Workspace icindeki scriptleri incele")
+    assert studio.expert == "roblox" and studio.use_studio_tools
+    forced = prime.plan("Merhaba", mode="studio")
+    assert forced.expert == "roblox"
+    offline = prime.plan("Guncel Roblox API dokumantasyonu", online_available=False)
+    assert not offline.needs_web_research
+    online = prime.plan("Guncel Roblox API dokumantasyonu", online_available=True)
+    assert online.needs_web_research
+    called = []
+    answer = prime.run("Merhaba", {"general": lambda p: called.append(p) or "OK"})
+    assert answer == "OK" and called == ["Merhaba"]
+
 def main():
     run_test("Config kaydet/yukle", test_config_roundtrip)
     run_test("Donanim profili, eski config guncellemesi ve Studio prompt sikistirma", test_performance_profile_and_studio_prompt_compaction)
@@ -331,6 +351,7 @@ def main():
     run_test("Internet yokken indirme net hata veriyor (sessiz takilmiyor)", test_offline_download_fails_clearly)
     run_test("Roblox Studio yerel köprü kimlik doğrulama ve komut testi", test_studio_bridge_roundtrip)
     run_test("Roblox Studio yerleşik MCP istemcisi ve araç izin listesi", test_studio_mcp_adapter)
+    run_test("OYA PRIME uzman yönlendirme ve hibrit planlama", test_oya_prime_task_routing)
     test_gpu_fallback_logic()
 
     print("\n==================== SONUC OZETI ====================")
