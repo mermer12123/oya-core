@@ -25,6 +25,7 @@ halidir. Degisiklikler (OYA_Setup.exe gereksinimleri icin):
 """
 import sys, json, sqlite3, traceback, urllib.request, urllib.error, urllib.parse, shutil, os, secrets
 from studio_mcp import StudioMCP as StudioBridge
+from oya_prime import OyaPrime
 from pathlib import Path
 from datetime import datetime
 
@@ -348,11 +349,23 @@ class StudioAgentWorker(QThread):
         self.bridge = bridge
 
     def _parse_action(self, raw):
-        text = raw.strip()
+        """Parse a tool action, while allowing a genuine no-tool final answer."""
+        text = (raw or "").strip()
+        if not text:
+            raise ValueError("Model boş yanıt döndürdü.")
+        # Some local instruct models wrap the required JSON in a code fence
+        # or add a short preamble. Extract the outermost JSON object first.
         start, end = text.find("{"), text.rfind("}")
-        if start < 0 or end <= start:
-            raise ValueError("Model bir Studio aracı çağrısı üretmedi. İsteğini daha açık yaz.")
-        return json.loads(text[start:end + 1])
+        if start >= 0 and end > start:
+            try:
+                action = json.loads(text[start:end + 1])
+                if isinstance(action, dict):
+                    return action
+            except json.JSONDecodeError:
+                pass
+        # A request such as "no tools; only say TAMAM" is a valid final
+        # response, not a failed tool call. Never execute guessed actions.
+        return {"action": "final", "message": text}
 
     def _tool_brief(self):
         # Keep every permitted tool, but omit verbose prose from MCP schemas.
@@ -546,6 +559,7 @@ class OYAWindow(QMainWindow):
             self.config["studio_token"] = secrets.token_urlsafe(32)
             save_config(self.config)
         self.studio_bridge = StudioBridge(backup_dir=USER_DIR / "studio_backups")
+        self.prime = OyaPrime()
         self.studio_worker = None
         self.worker = None
         self.download_worker = None
@@ -986,11 +1000,12 @@ class OYAWindow(QMainWindow):
             return
         self.input.clear(); self.append_message("Sen", prompt); save_message("user", prompt)
         mode = self.mode.currentText()
-        key = choose_model(prompt, mode) + "_model"
+        plan = self.prime.plan(prompt, mode=mode)
+        key = plan.expert + "_model"
         path = self.config.get(key, "")
         label = "Roblox-Coder / Kodlama" if key == "coding_model" else "Genel sohbet"
         history = recent_history(12)[:-1]
-        self.send_btn.setEnabled(False); self.status.setText("Istek hazirlaniyor...")
+        self.send_btn.setEnabled(False); self.status.setText("OYA CORE 1.0 isteği hazırlıyor...")
         self.worker = InferenceWorker(prompt, history, path, self.config, label)
         self.worker.status.connect(self.status.setText)
         self.worker.finished_text.connect(self.on_answer)
@@ -1017,7 +1032,7 @@ class OYAWindow(QMainWindow):
     def on_answer(self, answer, model_label):
         self.append_message("OYA", answer); save_message("assistant", answer)
         self.speak_answer(answer)
-        self.status.setText(f"Yanit tamamlandi \u2022 {model_label}")
+        self.status.setText("Yanıt tamamlandı • OYA CORE 1.0")
         self.send_btn.setEnabled(True); self.input.setFocus()
 
     def on_error(self, error):
