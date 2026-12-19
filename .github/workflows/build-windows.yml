@@ -41,6 +41,14 @@ jobs:
         run: |
           pip install llama-cpp-python --no-binary llama-cpp-python --no-cache-dir -v
 
+      - name: OYA CORE marka görsellerini üret
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          python tools\\generate_brand_assets.py
+          if (-not (Test-Path "app\\assets\\oya_logo.png")) { Write-Error "oya_logo.png üretilmedi."; exit 1 }
+          if (-not (Test-Path "app\\assets\\oya_icon.ico")) { Write-Error "oya_icon.ico üretilmedi."; exit 1 }
+
       - name: PyInstaller ile paketleme
         shell: pwsh
         run: |
@@ -59,6 +67,8 @@ jobs:
           $icon = Get-ChildItem $root -Filter "oya_icon.ico" -File -Recurse | Select-Object -First 1
           if (-not $bridge) { Write-Error "OYA_Studio_Bridge.lua uygulama paketine eklenmemis."; exit 1 }
           if (-not $icon) { Write-Error "oya_icon.ico uygulama paketine eklenmemis."; exit 1 }
+          $logo = Get-ChildItem $root -Filter "oya_logo.png" -File -Recurse | Select-Object -First 1
+          if (-not $logo) { Write-Error "oya_logo.png uygulama paketine eklenmemis."; exit 1 }
           Write-Host "Studio eklentisi bulundu: $($bridge.FullName)"
           Write-Host "Uygulama ikonu bulundu: $($icon.FullName)"
 
