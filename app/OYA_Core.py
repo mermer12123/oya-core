@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QTextEdit, QLineEdit, QFileDialog, QComboBox, QFrame,
     QMessageBox, QProgressBar, QDialog, QDialogButtonBox, QGroupBox,
-    QStackedWidget
+    QStackedWidget, QCheckBox
 )
 
 APP_NAME = "OYA Core"
@@ -71,6 +71,7 @@ DEFAULT_CONFIG = {
     "temperature": 0.65,
     "max_tokens": 700,
     "download_dir": str(MODEL_DIR),
+    "voice_enabled": True,
 }
 
 MODEL_CATALOG = {
@@ -271,6 +272,34 @@ class InferenceWorker(QThread):
             )
 
 
+class SpeechWorker(QThread):
+    failed = Signal(str)
+
+    def __init__(self, text):
+        super().__init__()
+        self.text = text
+
+    def run(self):
+        try:
+            import pyttsx3
+            engine = pyttsx3.init()
+            engine.setProperty("rate", 175)
+            engine.setProperty("volume", 1.0)
+            voices = engine.getProperty("voices") or []
+            for voice in voices:
+                info = (str(getattr(voice, "name", "")) + " " +
+                        str(getattr(voice, "id", "")) + " " +
+                        str(getattr(voice, "languages", ""))).lower()
+                if "turkish" in info or "türk" in info or "tr-tr" in info or "041f" in info:
+                    engine.setProperty("voice", voice.id)
+                    break
+            engine.say(self.text)
+            engine.runAndWait()
+            engine.stop()
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 class ModelDownloadWorker(QThread):
     progress = Signal(int, str)
     completed = Signal(str, str)
@@ -360,6 +389,7 @@ class OYAWindow(QMainWindow):
         self.config = load_config()
         self.worker = None
         self.download_worker = None
+        self.speech_worker = None
         self.setWindowTitle(f"{APP_NAME} {APP_VERSION}")
         self.resize(1120, 760)
         self.setMinimumSize(850, 600)
@@ -497,7 +527,12 @@ class OYAWindow(QMainWindow):
         mode_label = QLabel("ÇALIŞMA MODU"); mode_label.setObjectName("eyebrow")
         self.mode = QComboBox(); self.mode.addItems(["Otomatik secim", "Genel sohbet", "Kodlama / Roblox"])
         self.mode.setFixedWidth(210)
-        top.addWidget(mode_label); top.addStretch(); top.addWidget(self.mode); layout.addLayout(top)
+        top.addWidget(mode_label); top.addStretch(); top.addWidget(self.mode)
+        self.voice_toggle = QCheckBox("Yanıtları seslendir")
+        self.voice_toggle.setChecked(bool(self.config.get("voice_enabled", True)))
+        self.voice_toggle.toggled.connect(self.set_voice_enabled)
+        top.addWidget(self.voice_toggle)
+        layout.addLayout(top)
         self.chat = QTextEdit(); self.chat.setReadOnly(True); self.chat.setAcceptRichText(True); self.chat.setObjectName("chatView")
         layout.addWidget(self.chat, 1)
         self.status = QLabel("Hazır. Model durumunu sol menüden kontrol edebilirsin."); self.status.setObjectName("status")
@@ -702,8 +737,26 @@ class OYAWindow(QMainWindow):
         self.worker.failed.connect(self.on_error)
         self.worker.start()
 
+    def set_voice_enabled(self, enabled):
+        self.config["voice_enabled"] = bool(enabled)
+        save_config(self.config)
+
+    def speak_answer(self, answer):
+        if not self.config.get("voice_enabled", True):
+            return
+        if self.speech_worker and self.speech_worker.isRunning():
+            return
+        self.speech_worker = SpeechWorker(answer)
+        self.speech_worker.failed.connect(
+            lambda error: self.status.setText(
+                "Sesli okuma kullanilamadi. Windows'ta Turkce metin okuma sesi yuklu olmayabilir."
+            )
+        )
+        self.speech_worker.start()
+
     def on_answer(self, answer, model_label):
         self.append_message("OYA", answer); save_message("assistant", answer)
+        self.speak_answer(answer)
         self.status.setText(f"Yanit tamamlandi \u2022 {model_label}")
         self.send_btn.setEnabled(True); self.input.setFocus()
 
