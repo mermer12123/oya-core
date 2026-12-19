@@ -172,17 +172,21 @@ def test_coding_model_repo_resolves():
 #    hicbir noktada network erisimi gerektirmeyen InferenceWorker kullanir).
 def test_offline_download_fails_clearly():
     env, d = fresh_env("offline")
+    # Not: her satir ayri bir fiziksel satir olmali - bir 'with' blogunu
+    # ayni mantiksal satirda onceki ';' ile ayrilmis ifadelerle birlestirmek
+    # SyntaxError verir (bunu ilk denemede biz de yapip yakaladik).
     script = (
-        "import sys; sys.path.insert(0, r'%s');"
-        "import OYA_Core as m;"
-        "import unittest.mock as mock;"
+        "import sys\n"
+        "sys.path.insert(0, r'%s')\n"
+        "import OYA_Core as m\n"
+        "import unittest.mock as mock\n"
         "with mock.patch.object(m, 'is_online', return_value=False):\n"
         "    w = m.ModelDownloadWorker('general', r'%s')\n"
         "    result = {}\n"
         "    w.failed.connect(lambda msg: result.update(error=msg))\n"
         "    w.run()\n"
         "    assert 'nternet' in result.get('error',''), result\n"
-        "print('OFFLINE_OK')"
+        "print('OFFLINE_OK')\n"
     ) % (str(APP_DIR), str(d))
     r = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "OFFLINE_OK" in r.stdout, f"stdout={r.stdout}\nstderr={r.stderr}"

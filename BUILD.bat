@@ -31,11 +31,22 @@ if not exist build_venv\Scripts\python.exe (
 )
 
 call build_venv\Scripts\activate.bat
-echo [2/5] Bagimliliklar kuruluyor (PySide6, llama-cpp-python, pyinstaller)...
+echo [2/5] Bagimliliklar kuruluyor (PySide6, pyinstaller)...
 python -m pip install --upgrade pip
-python -m pip install -r app\requirements.txt
+python -m pip install PySide6>=6.7,<7 pyinstaller>=6.10
 if errorlevel 1 (
     echo [HATA] Bagimliliklar kurulamadi. Yukaridaki hata mesajini kontrol edin.
+    pause
+    exit /b 1
+)
+
+echo [2b/5] llama-cpp-python kaynaktan, tasinabilir CPU komut kumesiyle derleniyor...
+echo       (AVX2+FMA var, AVX-512 yok -- derlendigi bilgisayardan bagimsiz calisir.)
+set CMAKE_ARGS=-DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_AVX512=OFF -DGGML_AVX512_VBMI=OFF -DGGML_AVX512_VNNI=OFF -DGGML_FMA=ON -DGGML_F16C=ON
+python -m pip install llama-cpp-python --no-binary llama-cpp-python --no-cache-dir
+if errorlevel 1 (
+    echo [HATA] llama-cpp-python derlenemedi. Bu adim C++ derleme araclari
+    echo ^(Visual Studio Build Tools^) ve CMake gerektirir.
     pause
     exit /b 1
 )
