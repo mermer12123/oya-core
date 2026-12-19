@@ -51,6 +51,17 @@ jobs:
           }
           Get-Item "installer\dist\OYA Core\OYA Core.exe" | Select-Object FullName, Length
 
+      - name: OYA Studio eklentisi ve ikon paket kontrolu
+        shell: pwsh
+        run: |
+          $root = Resolve-Path "installer\dist\OYA Core"
+          $bridge = Get-ChildItem $root -Filter "OYA_Studio_Bridge.lua" -File -Recurse | Select-Object -First 1
+          $icon = Get-ChildItem $root -Filter "oya_icon.ico" -File -Recurse | Select-Object -First 1
+          if (-not $bridge) { Write-Error "OYA_Studio_Bridge.lua uygulama paketine eklenmemis."; exit 1 }
+          if (-not $icon) { Write-Error "oya_icon.ico uygulama paketine eklenmemis."; exit 1 }
+          Write-Host "Studio eklentisi bulundu: $($bridge.FullName)"
+          Write-Host "Uygulama ikonu bulundu: $($icon.FullName)"
+
       - name: llama_cpp yerel kutuphane paket kontrolu
         shell: pwsh
         run: |
