@@ -137,6 +137,69 @@ local function runCommand(command)
             table.insert(items, entry)
         end
         return { selection = items }
+    elseif command.action == "get_instance_details" then
+        local target = findPath(p.path or "")
+        assert(target, "Nesne bulunamadı.")
+        local props = {}
+        local propertyNames = {
+            "Name", "ClassName", "Archivable", "Parent", "Position", "Size", "CFrame",
+            "Anchored", "CanCollide", "CanTouch", "CanQuery", "Transparency", "Reflectance",
+            "Material", "Color", "BrickColor", "CastShadow", "Massless",
+            "Visible", "Enabled", "BackgroundColor3", "BackgroundTransparency",
+            "Text", "TextColor3", "TextSize", "TextWrapped", "TextScaled", "Font",
+            "Image", "ImageColor3", "ImageTransparency", "ScaleType",
+            "DisplayOrder", "ResetOnSpawn", "IgnoreGuiInset", "ZIndex",
+            "WalkSpeed", "JumpPower", "MaxHealth", "Health"
+        }
+        for _, property in ipairs(propertyNames) do
+            local ok, value = pcall(function() return target[property] end)
+            if ok then
+                if typeof(value) == "Vector3" then value = {x=value.X,y=value.Y,z=value.Z}
+                elseif typeof(value) == "Color3" then value = {r=value.R,g=value.G,b=value.B}
+                elseif typeof(value) == "CFrame" then value = tostring(value)
+                elseif typeof(value) == "Instance" then value = fullPath(value)
+                elseif typeof(value) == "EnumItem" then value = tostring(value) end
+                props[property] = value
+            end
+        end
+        local attrs = target:GetAttributes()
+        local children = {}
+        for _, child in ipairs(target:GetChildren()) do
+            table.insert(children, {name=child.Name,class=child.ClassName,path=fullPath(child)})
+        end
+        return {path=fullPath(target),class=target.ClassName,properties=props,attributes=attrs,children=children}
+    elseif command.action == "rename_instance" then
+        local target = findPath(p.path or "")
+        assert(target, "Yeniden adlandırılacak nesne bulunamadı.")
+        target.Name = tostring(p.name or "")
+        return {path=fullPath(target),name=target.Name}
+    elseif command.action == "move_instance" then
+        local target = findPath(p.path or "")
+        local parent = findPath(p.parent_path or "")
+        assert(target and parent, "Taşınacak nesne veya hedef klasör bulunamadı.")
+        assert(target ~= game and not parent:IsDescendantOf(target), "Nesne kendi altına taşınamaz.")
+        target.Parent = parent
+        return {path=fullPath(target),parent=fullPath(parent)}
+    elseif command.action == "clone_instance" then
+        local target = findPath(p.path or "")
+        local parent = findPath(p.parent_path or "")
+        assert(target and parent, "Kopyalanacak nesne veya hedef klasör bulunamadı.")
+        local copy = target:Clone()
+        assert(copy, "Nesne kopyalanamadı (Archivable kapalı olabilir).")
+        if p.name and tostring(p.name) ~= "" then copy.Name = tostring(p.name) end
+        copy.Parent = parent
+        return {path=fullPath(copy),class=copy.ClassName}
+    elseif command.action == "set_attribute" then
+        local target = findPath(p.path or "")
+        assert(target, "Öznitelik hedefi bulunamadı.")
+        assert(type(p.name) == "string" and #p.name > 0, "Öznitelik adı gerekli.")
+        target:SetAttribute(p.name, p.value)
+        return {path=fullPath(target),attribute=p.name,value=p.value}
+    elseif command.action == "remove_attribute" then
+        local target = findPath(p.path or "")
+        assert(target, "Öznitelik hedefi bulunamadı.")
+        target:SetAttribute(tostring(p.name or ""), nil)
+        return {path=fullPath(target),removed=tostring(p.name or "")}
     elseif command.action == "get_script_source" then
         local target = findPath(p.path or "")
         assert(target and target:IsA("LuaSourceContainer"), "Script bulunamadı.")
