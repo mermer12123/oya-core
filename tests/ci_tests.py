@@ -215,6 +215,18 @@ def test_gpu_fallback_logic():
     )
 
 
+# 9) Roblox Studio native MCP adapter
+def test_studio_mcp_adapter():
+    from studio_mcp import StudioMCP, ALLOWED_TOOLS
+
+    client = StudioMCP(backup_dir=WORKDIR / "studio_mcp_backups")
+    assert not client.running
+    assert "list_roblox_studios" in ALLOWED_TOOLS
+    assert "script_read" in ALLOWED_TOOLS
+    assert "multi_edit" in ALLOWED_TOOLS
+    assert "screen_capture" in ALLOWED_TOOLS
+    assert "publish_place" not in ALLOWED_TOOLS
+
 # 8) Roblox Studio local bridge: authenticated queue roundtrip ----------------
 def test_studio_bridge_roundtrip():
     import json
@@ -263,6 +275,7 @@ def main():
     run_test("Kodlama modeli deposu cozulebiliyor (hafif dogrulama)", test_coding_model_repo_resolves)
     run_test("Internet yokken indirme net hata veriyor (sessiz takilmiyor)", test_offline_download_fails_clearly)
     run_test("Roblox Studio yerel köprü kimlik doğrulama ve komut testi", test_studio_bridge_roundtrip)
+    run_test("Roblox Studio yerleşik MCP istemcisi ve araç izin listesi", test_studio_mcp_adapter)
     test_gpu_fallback_logic()
 
     print("\n==================== SONUC OZETI ====================")
