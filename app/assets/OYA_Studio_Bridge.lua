@@ -60,6 +60,19 @@ local function inspectTree(root, maxDepth, maxNodes)
     return { nodes = output, truncated = count >= maxNodes }
 end
 
+local function decodeValue(value)
+    if type(value) ~= "table" or not value.__type then return value end
+    local kind = value.__type
+    local v = value.value or {}
+    if kind == "Vector2" then return Vector2.new(v[1] or 0, v[2] or 0) end
+    if kind == "Vector3" then return Vector3.new(v[1] or 0, v[2] or 0, v[3] or 0) end
+    if kind == "Color3" then return Color3.fromRGB(v[1] or 255, v[2] or 255, v[3] or 255) end
+    if kind == "UDim2" then return UDim2.new(v[1] or 0, v[2] or 0, v[3] or 0, v[4] or 0) end
+    if kind == "UDim" then return UDim.new(v[1] or 0, v[2] or 0) end
+    if kind == "Enum" then return Enum[v.enum][v.name] end
+    error("Desteklenmeyen değer türü: " .. tostring(kind))
+end
+
 local function runCommand(command)
     local p = command.payload or {}
     if command.action == "inspect_tree" then
@@ -87,6 +100,20 @@ local function runCommand(command)
         local oldSource = target.Source
         target.Source = tostring(p.source or "")
         return { script_path = fullPath(target), old_source = oldSource, updated = true }
+    elseif command.action == "create_instance" then
+        local parent = findPath(p.parent_path or "game/Workspace")
+        assert(parent, "Nesne üst klasörü bulunamadı.")
+        local className = tostring(p.class_name or "Folder")
+        local item = Instance.new(className)
+        item.Name = tostring(p.name or className)
+        for property, value in pairs(p.properties or {}) do
+            assert(property ~= "Parent" and property ~= "Source", "Bu özellik create_instance üzerinden ayarlanamaz.")
+            local decoded = decodeValue(value)
+            local ok, err = pcall(function() item[property] = decoded end)
+            assert(ok, "Özellik ayarlanamadı (" .. property .. "): " .. tostring(err))
+        end
+        item.Parent = parent
+        return { path = fullPath(item), class = item.ClassName }
     elseif command.action == "create_script" then
         local parent = findPath(p.parent_path or "game/ServerScriptService")
         assert(parent, "Script üst klasörü bulunamadı.")
@@ -112,9 +139,16 @@ local function runCommand(command)
     elseif command.action == "set_property" then
         local target = findPath(p.path or "")
         assert(target, "Nesne bulunamadı.")
-        local allowed = {Name=true, Anchored=true, CanCollide=true, Transparency=true, Reflectance=true, Material=true}
+        local allowed = {
+            Name=true, Anchored=true, CanCollide=true, Transparency=true, Reflectance=true, Material=true,
+            Size=true, Position=true, Color=true, BrickColor=true, CFrame=true,
+            BackgroundColor3=true, Text=true, TextColor3=true, TextSize=true, Font=true,
+            Visible=true, Enabled=true, DisplayOrder=true, ZIndex=true, BorderSizePixel=true,
+            LayoutOrder=true, AnchorPoint=true, Rotation=true, TextWrapped=true, TextScaled=true,
+            Image=true, ImageColor3=true, ScaleType=true, AutomaticSize=true,
+        }
         assert(allowed[p.property], "Bu özellik bu köprü sürümünde değiştirilemiyor.")
-        target[p.property] = p.value
+        target[p.property] = decodeValue(p.value)
         return { path = fullPath(target), property = p.property, value = tostring(target[p.property]) }
     end
     error("Desteklenmeyen komut: " .. tostring(command.action))
