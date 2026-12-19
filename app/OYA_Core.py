@@ -361,11 +361,13 @@ class StudioAgentWorker(QThread):
                 return
             from llama_cpp import Llama
             requested_gpu = int(self.config.get("gpu_layers", 0))
+            # Studio agent needs room for MCP tool descriptions and the user task.
+            studio_context = max(8192, int(self.config.get("context_size", 2048)))
             try:
-                llm = Llama(model_path=self.model_path, n_ctx=int(self.config.get("context_size", 2048)),
+                llm = Llama(model_path=self.model_path, n_ctx=studio_context,
                             n_gpu_layers=requested_gpu, verbose=False)
             except Exception:
-                llm = Llama(model_path=self.model_path, n_ctx=int(self.config.get("context_size", 2048)),
+                llm = Llama(model_path=self.model_path, n_ctx=studio_context,
                             n_gpu_layers=0, verbose=False)
             system = (
                 "Sen OYA'sın; Roblox Studio'nun yerleşik MCP araçlarını kullanan Türkçe oyun geliştirme ajanısın. "
@@ -408,11 +410,14 @@ class StudioAgentWorker(QThread):
                 self.status.emit("Studio MCP aracı çalıştırılıyor: " + name)
                 tool_result = self.bridge.execute(name, payload, timeout=90.0)
                 compact = json.dumps(tool_result, ensure_ascii=False)
-                if len(compact) > 7000:
-                    compact = compact[:7000] + "... (sonuç kısaltıldı)"
+                if len(compact) > 1800:
+                    compact = compact[:1800] + "... (sonuç kısaltıldı)"
                 messages.append({"role": "assistant", "content": raw})
                 messages.append({"role": "user", "content": "STUDIO_MCP_ARACI_SONUCU: " + compact +
                                 "\nGerçek sonuca göre sonraki adımı seç veya final yanıtı ver."})
+                # Keep the original task and only the latest tool exchange.
+                if len(messages) > 4:
+                    messages = [messages[0], messages[1], *messages[-2:]]
             self.finished_text.emit("Güvenli adım sınırına ulaşıldı. Sonuçları inceleyip devam görevi verebilirsin.")
             del llm
         except Exception as exc:
