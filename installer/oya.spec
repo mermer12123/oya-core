@@ -1,24 +1,25 @@
 # PyInstaller spec for OYA Core.
-# Builds a windowed (no console) onedir application. onedir is used instead
-# of onefile because llama-cpp-python ships compiled native libraries
-# (llama.dll / ggml dlls) that are safer unpacked on disk than extracted to a
-# temp folder on every launch.
-#
-# Build with:  pyinstaller installer\oya.spec --distpath installer\dist --workpath installer\build
-import sys
+# Builds a windowed (no console) onedir application. llama-cpp-python ships
+# native DLLs and package data which must be collected alongside Python code.
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_all
 
 block_cipher = None
-APP_ROOT = Path(SPECPATH).resolve().parent  # repo root (parent of installer/)
+APP_ROOT = Path(SPECPATH).resolve().parent.parent
 APP_PY = APP_ROOT / "app" / "OYA_Core.py"
 ASSETS = APP_ROOT / "app" / "assets"
+
+# collect_all includes llama_cpp submodules, package data and native binaries.
+# hiddenimports=["llama_cpp"] alone is insufficient: it omits the package's
+# runtime lib directory, causing WinError 3 when Llama is imported.
+llama_datas, llama_binaries, llama_hiddenimports = collect_all("llama_cpp")
 
 a = Analysis(
     [str(APP_PY)],
     pathex=[str(APP_ROOT / "app")],
-    binaries=[],
-    datas=[(str(ASSETS), "assets")],
-    hiddenimports=["llama_cpp"],
+    binaries=llama_binaries,
+    datas=[(str(ASSETS), "assets")] + llama_datas,
+    hiddenimports=llama_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -38,7 +39,7 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
-    console=False,  # no CMD window
+    console=False,
     icon=str(ASSETS / "oya_icon.ico"),
 )
 
