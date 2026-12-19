@@ -209,6 +209,46 @@ def test_gpu_fallback_logic():
     )
 
 
+# 8) Roblox Studio local bridge: authenticated queue roundtrip ----------------
+def test_studio_bridge_roundtrip():
+    import json
+    import urllib.request
+    import urllib.error
+    from studio_bridge import StudioBridge
+
+    bridge = StudioBridge("ci-test-token", WORKDIR / "studio_backups", port=0)
+    bridge.start()
+    try:
+        command_id = bridge.enqueue("inspect_tree", {"path": "game/Workspace"})
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{bridge.port}/next",
+            headers={"X-OYA-Token": "ci-test-token"},
+        )
+        with urllib.request.urlopen(request, timeout=5) as response:
+            command = json.loads(response.read().decode("utf-8"))["command"]
+        assert command and command["id"] == command_id, command
+
+        body = json.dumps({"id": command_id, "ok": True, "data": {"nodes": []}}).encode("utf-8")
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{bridge.port}/result",
+            data=body, method="POST",
+            headers={"X-OYA-Token": "ci-test-token", "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=5) as response:
+            assert response.status == 200
+        result = bridge.wait_result(command_id, timeout=5)
+        assert result == {"nodes": []}, result
+
+        bad = urllib.request.Request(f"http://127.0.0.1:{bridge.port}/next")
+        try:
+            urllib.request.urlopen(bad, timeout=5)
+            raise AssertionError("Yetkisiz bağlantı kabul edildi.")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 403, exc.code
+    finally:
+        bridge.stop()
+
+
 def main():
     run_test("Config kaydet/yukle", test_config_roundtrip)
     run_test("Sohbet hafizasi kapat/ac sonrasi korunuyor", test_memory_persists_across_restart)
@@ -216,6 +256,7 @@ def main():
     run_test("Genel model: indirme + yukleme + cevap uretme (uctan uca gercek)", test_general_model_download_load_infer)
     run_test("Kodlama modeli deposu cozulebiliyor (hafif dogrulama)", test_coding_model_repo_resolves)
     run_test("Internet yokken indirme net hata veriyor (sessiz takilmiyor)", test_offline_download_fails_clearly)
+    run_test("Roblox Studio yerel köprü kimlik doğrulama ve komut testi", test_studio_bridge_roundtrip)
     test_gpu_fallback_logic()
 
     print("\n==================== SONUC OZETI ====================")
