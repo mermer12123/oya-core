@@ -24,7 +24,7 @@ halidir. Degisiklikler (OYA_Setup.exe gereksinimleri icin):
     gosterilir, sessizce kapanmaz.
 """
 import sys, json, sqlite3, traceback, urllib.request, urllib.error, urllib.parse, shutil, os, secrets
-from studio_bridge import StudioBridge
+from studio_mcp import StudioMCP as StudioBridge
 from pathlib import Path
 from datetime import datetime
 
@@ -322,13 +322,34 @@ class StudioAgentWorker(QThread):
         self.bridge = bridge
 
     def _parse_action(self, raw):
-        import re
         text = raw.strip()
-        text = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", text, flags=re.I)
         start, end = text.find("{"), text.rfind("}")
         if start < 0 or end <= start:
-            raise ValueError("Model bir Studio komutu üretmedi. İsteğini daha açık yaz.")
+            raise ValueError("Model bir Studio aracı çağrısı üretmedi. İsteğini daha açık yaz.")
         return json.loads(text[start:end + 1])
+
+    def _tool_brief(self):
+        brief = []
+        for tool in self.bridge.tools:
+            schema = tool.get("inputSchema") or {}
+            props = schema.get("properties") or {}
+            args = {}
+            for key, value in props.items():
+                if not isinstance(value, dict):
+                    continue
+                item = {"type": value.get("type", "any")}
+                if value.get("description"):
+                    item["description"] = value["description"][:180]
+                if value.get("enum"):
+                    item["enum"] = value["enum"]
+                args[key] = item
+            brief.append({
+                "name": tool.get("name"),
+                "description": (tool.get("description") or "")[:220],
+                "required": schema.get("required", []),
+                "arguments": args,
+            })
+        return json.dumps(brief, ensure_ascii=False, separators=(",", ":"))
 
     def run(self):
         try:
@@ -336,7 +357,7 @@ class StudioAgentWorker(QThread):
                 self.failed.emit("Roblox-Coder V2 modeli bulunamadı. Model Merkezi'nden modeli seç.")
                 return
             if not self.bridge.running:
-                self.failed.emit("Önce Roblox Studio sayfasından yerel bağlantıyı başlat.")
+                self.failed.emit("Önce Roblox Studio MCP bağlantısını başlat.")
                 return
             from llama_cpp import Llama
             requested_gpu = int(self.config.get("gpu_layers", 0))
@@ -347,68 +368,52 @@ class StudioAgentWorker(QThread):
                 llm = Llama(model_path=self.model_path, n_ctx=int(self.config.get("context_size", 2048)),
                             n_gpu_layers=0, verbose=False)
             system = (
-                "Sen OYA'sın ve Roblox Studio içinde çalışan bir oyun geliştirme ajanısın. "
-                "Kullanıcının istediği işi Studio araçlarıyla gerçekten yap. Yalnızca tek bir JSON nesnesi döndür; "
-                "Markdown veya açıklama yazma. Şema: "
-                '{"action":"inspect_tree","payload":{"path":"game/Workspace","max_depth":3,"max_nodes":60}} veya '
-                '{"action":"get_selection","payload":{}} veya '
-                '{"action":"get_script_source","payload":{"path":"game/ServerScriptService/Script"}} veya '
-                '{"action":"get_instance_details","payload":{"path":"game/Workspace/Part"}} veya '
-                '{"action":"rename_instance","payload":{"path":"...","name":"YeniAd"}} veya '
-                '{"action":"move_instance","payload":{"path":"...","parent_path":"game/Workspace/Folder"}} veya '
-                '{"action":"clone_instance","payload":{"path":"...","parent_path":"...","name":"Kopya"}} veya '
-                '{"action":"set_attribute","payload":{"path":"...","name":"Key","value":"Value"}} veya '
-                '{"action":"remove_attribute","payload":{"path":"...","name":"Key"}} veya '
-                '{"action":"set_script_source","payload":{"path":"...","source":"...Lua..."}} veya '
-                '{"action":"create_script","payload":{"parent_path":"game/ServerScriptService","name":"...","class_name":"Script|LocalScript|ModuleScript","source":"...Lua..."}} veya '
-                '{"action":"create_instance","payload":{"parent_path":"game/StarterGui","name":"MainGui","class_name":"ScreenGui","properties":{"ResetOnSpawn":false}}} veya '
-                '{"action":"create_part","payload":{"parent_path":"game/Workspace","name":"...","position":[0,5,0],"size":[4,1,4],"anchored":true}} veya '
-                '{"action":"set_property","payload":{"path":"...","property":"Name|Anchored|CanCollide|Transparency|Reflectance|Material","value":"..."}} veya '
-                '{"action":"search_free_models","payload":{"query":"aranan model","page":1}} veya '
-                '{"action":"insert_asset","payload":{"asset_id":123456789,"parent_path":"game/Workspace","name":"ModelAdi"}} veya '
-                '{"action":"final","message":"Kullanıcıya Türkçe sonuç"}. '
-                "create_instance ile Part, Model, Folder, ScreenGui, Frame, TextLabel, TextButton, ImageLabel, UIListLayout ve UICorner gibi nesneler oluşturabilirsin. "
-                "Vector3, Color3 ve UDim2 değerlerinde __type ve value alanlarını içeren türlendirilmiş nesneler kullan. "
-                "Önce mevcut yapıyı incele, sonra değişiklik yap. Gerektiğinde get_instance_details ile nesne özelliklerini, özniteliklerini ve çocuklarını oku. "
-                "Nesneleri rename_instance, move_instance ve clone_instance ile yönet; oyun nesnelerine özel veri eklemek için set_attribute kullan. "
-                "Script değiştirmeden önce kaynak kodunu oku. Her değişiklikten sonra sonucu tekrar inceleyerek doğrula. "
-                "Kullanıcı hazır içerik istediğinde Creator Store/Toolbox ücretsiz model araması için önce search_free_models kullan; sonuçları ad, üretici ve açıklamaya göre değerlendir, sonra uygun asset_id ile insert_asset çağır. "
-                "Ücretli içerik satın alma veya ödeme yapma. Üçüncü taraf modelin içindeki scriptler güvenlik için içe aktarılırken kaldırılır. "
-                "Bir adımın sonucunu aldıktan sonra devam et; en fazla 7 araç adımı kullan. "
-                "Silme, oyun yayınlama, hesap/şifre işlemi, satın alma veya dış ağa erişim yapma. "
-                "Komutları tahmin etme; gerçek Studio sonucuna dayan. Her zaman Türkçe yanıt ver."
+                "Sen OYA'sın; Roblox Studio'nun yerleşik MCP araçlarını kullanan Türkçe oyun geliştirme ajanısın. "
+                "Yalnızca tek JSON nesnesi döndür, Markdown yazma. Araç çağrısı biçimi: "
+                '{"action":"call_tool","tool":"araç_adı","arguments":{...}}. '
+                'Bittiğinde {"action":"final","message":"..."} döndür. '
+                "Kullanılabilir araçların adları, açıklamaları ve argüman şemaları: " + self._tool_brief() + " "
+                "Önce list_roblox_studios aracını çağır; dönen studio_id değerini sonraki tüm araç çağrılarına ekle. "
+                "Bir araç şemasında datamodel_type gerekiyorsa Edit kullan; Client/Server yalnızca gerçekten gerekliyse. "
+                "Önce mevcut yapıyı incele. Script düzenlemeden önce script_read ile kaynak kodunu oku; "
+                "değişikliklerden sonra tekrar okuyarak doğrula. Studio araçlarının gerçek sonuçlarına dayan. "
+                "Kullanıcı açıkça istemedikçe mevcut oyun içeriğini silme, yeri kapatma veya kaydetme. "
+                "Oyunu yayınlama, hesap/şifre işlemi veya satın alma yapma. "
+                "Kullanıcı Creator Store içeriği isterse önce search_asset ile ara, uygun sonucu kullanıcı isteğine göre insert_asset ile ekle. "
+                "Oyun testinde get_studio_state ve get_console_output ile doğrulama yap; ekran görüntüsü gerekiyorsa screen_capture kullan. "
+                "En fazla 8 araç çağrısı yap. Her zaman Türkçe yanıt ver."
             )
             messages = [{"role": "system", "content": system},
                         {"role": "user", "content": self.prompt}]
-            allowed = {"inspect_tree", "get_selection", "get_script_source",
-                       "set_script_source", "create_script", "create_instance", "create_part",
-                       "set_property", "search_free_models", "insert_asset",
-                       "get_instance_details", "rename_instance", "move_instance",
-                       "clone_instance", "set_attribute", "remove_attribute"}
+            available = {item.get("name") for item in self.bridge.tools}
             for step in range(8):
-                self.status.emit(f"OYA Studio'yu inceliyor/çalışıyor ({step + 1}/8)...")
+                self.status.emit(f"OYA Roblox Studio ile çalışıyor ({step + 1}/8)...")
                 result = llm.create_chat_completion(
-                    messages=messages, temperature=0.15, max_tokens=900
+                    messages=messages, temperature=0.15, max_tokens=1000
                 )
                 raw = result["choices"][0]["message"].get("content", "")
                 action = self._parse_action(raw)
-                name = action.get("action")
-                if name == "final":
+                if action.get("action") == "final":
                     self.finished_text.emit(str(action.get("message", "İşlem tamamlandı.")))
                     del llm
                     return
-                if name not in allowed:
-                    raise ValueError("Model desteklenmeyen bir Studio komutu üretti.")
-                payload = action.get("payload") or {}
-                self.status.emit("Studio komutu çalıştırılıyor: " + name)
-                tool_result = self.bridge.execute(name, payload, timeout=18.0)
+                if action.get("action") != "call_tool":
+                    raise ValueError("Model geçersiz bir Studio MCP işlemi üretti.")
+                name = str(action.get("tool", ""))
+                if name not in available:
+                    raise ValueError("İstenen Studio MCP aracı izinli değil: " + name)
+                payload = action.get("arguments") or {}
+                if not isinstance(payload, dict):
+                    raise ValueError("Studio MCP araç argümanları nesne biçiminde olmalı.")
+                self.status.emit("Studio MCP aracı çalıştırılıyor: " + name)
+                tool_result = self.bridge.execute(name, payload, timeout=90.0)
                 compact = json.dumps(tool_result, ensure_ascii=False)
-                if len(compact) > 6500:
-                    compact = compact[:6500] + "... (sonuç kısaltıldı)"
+                if len(compact) > 7000:
+                    compact = compact[:7000] + "... (sonuç kısaltıldı)"
                 messages.append({"role": "assistant", "content": raw})
-                messages.append({"role": "user", "content": "STUDIO_ARACI_SONUCU: " + compact +
+                messages.append({"role": "user", "content": "STUDIO_MCP_ARACI_SONUCU: " + compact +
                                 "\nGerçek sonuca göre sonraki adımı seç veya final yanıtı ver."})
-            self.finished_text.emit("Güvenli adım sınırına ulaştım. Mevcut sonuçları inceleyip devam komutu verebilirsin.")
+            self.finished_text.emit("Güvenli adım sınırına ulaşıldı. Sonuçları inceleyip devam görevi verebilirsin.")
             del llm
         except Exception as exc:
             self.failed.emit(f"Studio ajanı işlemi tamamlayamadı: {exc}")
@@ -504,7 +509,7 @@ class OYAWindow(QMainWindow):
         if not self.config.get("studio_token"):
             self.config["studio_token"] = secrets.token_urlsafe(32)
             save_config(self.config)
-        self.studio_bridge = StudioBridge(self.config["studio_token"], USER_DIR / "studio_backups")
+        self.studio_bridge = StudioBridge(backup_dir=USER_DIR / "studio_backups")
         self.studio_worker = None
         self.worker = None
         self.download_worker = None
@@ -671,14 +676,14 @@ class OYAWindow(QMainWindow):
 
     def build_studio_page(self):
         page, layout = self._page_shell("OYA CORE  /  ROBLOX STUDIO", "Studio kontrol merkezi",
-            "OYA, Roblox Studio eklentisi üzerinden Explorer'ı okuyabilir, scriptleri inceleyebilir ve proje öğeleri oluşturabilir. İlk bağlantıda Studio izin penceresi açılırsa localhost bağlantısına izin ver.")
+            "OYA, Roblox Studio'nun yerleşik MCP sunucusuna yerel stdio bağlantısı kurar. Bulut sunucusu veya API anahtarı kullanılmaz.")
         panel = QFrame(); panel.setObjectName("panel")
         pl = QVBoxLayout(panel); pl.setContentsMargins(20, 18, 20, 18); pl.setSpacing(12)
-        self.studio_status = QLabel("Bağlantı kurulmadı. Önce eklentiyi yükle.")
+        self.studio_status = QLabel("Bağlantı kurulmadı. Önce Studio içinden yerleşik MCP sunucusunu etkinleştir.")
         self.studio_status.setWordWrap(True); self.studio_status.setObjectName("modelStatus")
         pl.addWidget(self.studio_status)
         row = QHBoxLayout()
-        install = QPushButton("Studio eklentisini yükle")
+        install = QPushButton("MCP kurulumunu kontrol et")
         start = QPushButton("Bağlantıyı başlat")
         stop = QPushButton("Bağlantıyı durdur")
         install.clicked.connect(self.install_studio_plugin)
@@ -705,17 +710,21 @@ class OYAWindow(QMainWindow):
         return page
 
     def install_studio_plugin(self):
-        try:
-            source = (ASSET_DIR / "OYA_Studio_Bridge.lua").read_text(encoding="utf-8")
-            source = source.replace("__OYA_TOKEN__", self.config["studio_token"])
-            base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Roblox" / "Plugins"
-            base.mkdir(parents=True, exist_ok=True)
-            target = base / "OYA_Studio_Bridge.lua"
-            target.write_text(source, encoding="utf-8")
-            self.studio_status.setText("Eklenti yüklendi: " + str(target) + "\nRoblox Studio'yu kapatıp yeniden aç.")
-            QMessageBox.information(self, "OYA Studio Bridge", "Eklenti yüklendi. Roblox Studio'yu yeniden başlat; sonra Bağlantıyı başlat düğmesine bas.")
-        except Exception as exc:
-            QMessageBox.critical(self, "Eklenti yüklenemedi", str(exc))
+        local = Path(os.environ.get("LOCALAPPDATA", str(Path.home())))
+        mcp_bat = local / "Roblox" / "mcp.bat"
+        if mcp_bat.is_file():
+            self.studio_status.setText("Roblox Studio MCP dosyası bulundu. Bağlantıyı başlatabilirsin.")
+            QMessageBox.information(self, "Roblox Studio MCP",
+                "MCP dosyası bulundu. Roblox Studio açıkken Bağlantıyı başlat düğmesine bas.")
+        else:
+            QMessageBox.information(self, "Roblox Studio MCP kurulumu",
+                "Roblox Studio'da şu adımları uygula:\\n\\n"
+                "1. Assistant penceresini aç.\\n"
+                "2. … menüsünden Manage MCP Servers bölümüne gir.\\n"
+                "3. Enable Studio as MCP server seçeneğini aç.\\n"
+                "4. Sonra OYA Core'a dönüp Bağlantıyı başlat düğmesine bas.\\n\\n"
+                "Bu bağlantı Roblox Studio'nun yerleşik MCP sunucusunu kullanır; "
+                "eski OYA Bridge eklentisine ve localhost HTTP köprüsüne ihtiyaç duymaz.")
 
     def start_studio_bridge(self):
         try:
