@@ -5,8 +5,6 @@ on:
   push:
     branches: [main]
 
-# CI maliyetini kontrol altinda tutmak icin: ayni anda yalnizca bir kosu,
-# yenisi baslayinca eskisi iptal edilir.
 concurrency:
   group: oya-windows-build
   cancel-in-progress: true
@@ -37,14 +35,6 @@ jobs:
       - name: llama-cpp-python'u KAYNAKTAN, taşınabilir CPU komut kumesiyle derle
         shell: pwsh
         env:
-          # onceki deneme (abetlen'in on-derlenmis "cpu" tekerlegi) runner'da
-          # "Windows Error 0xc000001d" (illegal instruction) ile cokuyordu -
-          # yani o tekerlek, bu makinede (ve muhtemelen hedef i5-8300H'de de,
-          # AVX-512 iceriyorsa) bulunmayan bir CPU komut setini varsayiyordu.
-          # Burada llama.cpp'yi KENDIMIZ derliyoruz: -march=native KULLANMADAN,
-          # yalnizca AVX2+FMA (i5-8300H dahil hemen hemen tum 2013 sonrasi
-          # Intel/AMD CPU'larda bulunur) ile, AVX-512 KAPALI. Bu, derlendigi
-          # makineden BAGIMSIZ, tasinabilir bir ikili uretir.
           CMAKE_ARGS: "-DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_AVX512=OFF -DGGML_AVX512_VBMI=OFF -DGGML_AVX512_VNNI=OFF -DGGML_FMA=ON -DGGML_F16C=ON"
         run: |
           pip install llama-cpp-python --no-binary llama-cpp-python --no-cache-dir -v
@@ -58,6 +48,10 @@ jobs:
             exit 1
           }
           Get-Item "installer\dist\OYA Core\OYA Core.exe" | Select-Object FullName, Length
+
+      - name: llama_cpp yerel kutuphane paketi kontrolu
+        shell: pwsh
+        run: python tests\check_llama_bundle.py "installer\dist\OYA Core"
 
       - name: PE basligi kontrolu - exe konsol penceresi acmiyor mu
         shell: pwsh
