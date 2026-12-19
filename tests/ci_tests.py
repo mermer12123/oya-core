@@ -281,6 +281,15 @@ def test_studio_mcp_adapter():
     assert "screen_capture" in ALLOWED_TOOLS
     assert "publish_place" not in ALLOWED_TOOLS
 
+    # A plain-text response is valid when the user explicitly requested no
+    # Studio action (for example, a simple acknowledgement).
+    from OYA_Core import StudioAgentWorker
+    class FakeBridge:
+        tools = []
+    worker = StudioAgentWorker("Yalnızca TAMAM yaz.", "unused", {}, FakeBridge())
+    parsed = worker._parse_action("TAMAM")
+    assert parsed == {"action": "final", "message": "TAMAM"}, parsed
+
 # 8) Roblox Studio local bridge: authenticated queue roundtrip ----------------
 def test_studio_bridge_roundtrip():
     import json
