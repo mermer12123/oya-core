@@ -73,10 +73,10 @@ DB_PATH = DATA_DIR / "oya_memory.db"
 DEFAULT_CONFIG = {
     "general_model": "",
     "coding_model": "",
-    "context_size": 2048,
+    "context_size": 4096,
     "gpu_layers": 0,
     "temperature": 0.65,
-    "max_tokens": 700,
+    "max_tokens": 512,
     "download_dir": str(MODEL_DIR),
     "voice_enabled": True,
     "studio_token": "",
@@ -103,13 +103,36 @@ MODEL_CATALOG = {
 # ---------------------------------------------------------------------------
 
 def load_config():
+    data = {}
     if CONFIG_PATH.exists():
         try:
             data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            return {**DEFAULT_CONFIG, **data}
+            if not isinstance(data, dict):
+                data = {}
         except Exception:
-            pass
-    return DEFAULT_CONFIG.copy()
+            data = {}
+    config = {**DEFAULT_CONFIG, **data}
+    # Once-only migration for older installs: use a practical 4K context
+    # and cap the default response length without touching model file paths
+    # or the user's GPU-layer preference.
+    changed = False
+    try:
+        if int(config.get("context_size", 2048)) < 4096:
+            config["context_size"] = 4096
+            changed = True
+    except (TypeError, ValueError):
+        config["context_size"] = 4096
+        changed = True
+    try:
+        if int(config.get("max_tokens", 512)) > 512:
+            config["max_tokens"] = 512
+            changed = True
+    except (TypeError, ValueError):
+        config["max_tokens"] = 512
+        changed = True
+    if changed:
+        save_config(config)
+    return config
 
 
 def save_config(config):
@@ -180,7 +203,10 @@ class InferenceWorker(QThread):
     def _load_llama(self, Llama, gpu_layers):
         return Llama(
             model_path=self.model_path,
-            n_ctx=int(self.config.get("context_size", 2048)),
+            n_ctx=int(self.config.get("context_size", 4096)),
+            n_threads=4,
+            n_threads_batch=4,
+            n_batch=128,
             n_gpu_layers=int(gpu_layers),
             verbose=False,
         )
@@ -329,6 +355,9 @@ class StudioAgentWorker(QThread):
         return json.loads(text[start:end + 1])
 
     def _tool_brief(self):
+        # Keep every permitted tool, but omit verbose prose from MCP schemas.
+        # Names, argument types, enums and required fields are enough for
+        # compact tool selection while preserving the full available surface.
         brief = []
         for tool in self.bridge.tools:
             schema = tool.get("inputSchema") or {}
@@ -338,16 +367,16 @@ class StudioAgentWorker(QThread):
                 if not isinstance(value, dict):
                     continue
                 item = {"type": value.get("type", "any")}
-                if value.get("description"):
-                    item["description"] = value["description"][:180]
                 if value.get("enum"):
                     item["enum"] = value["enum"]
+                if value.get("items", {}).get("type"):
+                    item["items"] = value["items"]["type"]
                 args[key] = item
             brief.append({
                 "name": tool.get("name"),
-                "description": (tool.get("description") or "")[:220],
+                "description": (tool.get("description") or "")[:72],
                 "required": schema.get("required", []),
-                "arguments": args,
+                "args": args,
             })
         return json.dumps(brief, ensure_ascii=False, separators=(",", ":"))
 
@@ -362,12 +391,14 @@ class StudioAgentWorker(QThread):
             from llama_cpp import Llama
             requested_gpu = int(self.config.get("gpu_layers", 0))
             # Studio agent needs room for MCP tool descriptions and the user task.
-            studio_context = max(8192, int(self.config.get("context_size", 2048)))
+            studio_context = max(4096, int(self.config.get("context_size", 4096)))
             try:
                 llm = Llama(model_path=self.model_path, n_ctx=studio_context,
+                            n_threads=4, n_threads_batch=4, n_batch=128,
                             n_gpu_layers=requested_gpu, verbose=False)
             except Exception:
                 llm = Llama(model_path=self.model_path, n_ctx=studio_context,
+                            n_threads=4, n_threads_batch=4, n_batch=128,
                             n_gpu_layers=0, verbose=False)
             system = (
                 "Sen OYA'sın; Roblox Studio'nun yerleşik MCP araçlarını kullanan Türkçe oyun geliştirme ajanısın. "
@@ -383,7 +414,7 @@ class StudioAgentWorker(QThread):
                 "Oyunu yayınlama, hesap/şifre işlemi veya satın alma yapma. "
                 "Kullanıcı Creator Store içeriği isterse önce search_asset ile ara, uygun sonucu kullanıcı isteğine göre insert_asset ile ekle. "
                 "Oyun testinde get_studio_state ve get_console_output ile doğrulama yap; ekran görüntüsü gerekiyorsa screen_capture kullan. "
-                "En fazla 8 araç çağrısı yap. Her zaman Türkçe yanıt ver."
+                "En fazla 8 araç çağrısı yap. Her zaman Türkçe yanıt ver. /no_think"
             )
             messages = [{"role": "system", "content": system},
                         {"role": "user", "content": self.prompt}]
@@ -391,7 +422,7 @@ class StudioAgentWorker(QThread):
             for step in range(8):
                 self.status.emit(f"OYA Roblox Studio ile çalışıyor ({step + 1}/8)...")
                 result = llm.create_chat_completion(
-                    messages=messages, temperature=0.15, max_tokens=1000
+                    messages=messages, temperature=0.15, max_tokens=768
                 )
                 raw = result["choices"][0]["message"].get("content", "")
                 action = self._parse_action(raw)
