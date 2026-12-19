@@ -273,21 +273,44 @@ local function runCommand(command)
     error("Desteklenmeyen komut: " .. tostring(command.action))
 end
 
+local lastPollError = nil
+local function reportPollError(message)
+    message = tostring(message)
+    if message ~= lastPollError then
+        warn("[OYA Bridge] Bağlantı hatası: " .. message)
+        lastPollError = message
+    end
+end
+
 local function poll()
+    print("[OYA Bridge] Yerel bağlantı deneniyor: " .. BASE)
     while running do
         local ok, response = pcall(function() return request("GET", "/next") end)
-        if ok and response.Success then
+        if not ok then
+            reportPollError(response)
+        elseif not response.Success then
+            reportPollError("HTTP " .. tostring(response.StatusCode) .. " " .. tostring(response.StatusMessage) .. " - " .. tostring(response.Body))
+        else
+            lastPollError = nil
             local decodedOk, decoded = pcall(function() return HttpService:JSONDecode(response.Body) end)
-            if decodedOk and decoded.command then
+            if not decodedOk then
+                reportPollError("Sunucu yanıtı JSON olarak okunamadı: " .. tostring(decoded))
+            elseif decoded.command then
                 local command = decoded.command
                 local worked, result = pcall(runCommand, command)
                 local payload = { id = command.id, ok = worked }
                 if worked then payload.data = result else payload.error = tostring(result) end
-                pcall(function() request("POST", "/result", payload) end)
+                local sent, resultResponse = pcall(function() return request("POST", "/result", payload) end)
+                if not sent then
+                    reportPollError("Komut sonucu gönderilemedi: " .. tostring(resultResponse))
+                elseif not resultResponse.Success then
+                    reportPollError("Komut sonucu HTTP " .. tostring(resultResponse.StatusCode) .. ": " .. tostring(resultResponse.Body))
+                end
             end
         end
-        task.wait(0.35)
+        task.wait(0.5)
     end
+    print("[OYA Bridge] Bağlantı durduruldu.")
 end
 
 button.Click:Connect(function()
