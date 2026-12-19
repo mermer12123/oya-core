@@ -79,6 +79,60 @@ def test_config_roundtrip():
     assert r.returncode == 0, f"stdout={r.stdout}\nstderr={r.stderr}"
 
 
+# 1b) Donanima uygun inference profili ve kompakt Studio tool promptu -----
+def test_performance_profile_and_studio_prompt_compaction():
+    env, d = fresh_env("performance")
+    script = f"""
+import json, sys
+sys.path.insert(0, r'{APP_DIR}')
+import OYA_Core as m
+
+assert m.DEFAULT_CONFIG['context_size'] == 4096, m.DEFAULT_CONFIG
+assert m.DEFAULT_CONFIG['max_tokens'] == 512, m.DEFAULT_CONFIG
+
+# Existing installation migration must preserve model paths and GPU preference.
+m.CONFIG_PATH.write_text(json.dumps({{
+    'context_size': 2048, 'max_tokens': 700, 'gpu_layers': 0,
+    'coding_model': 'existing-model.gguf'
+}}), encoding='utf-8')
+cfg = m.load_config()
+assert cfg['context_size'] == 4096, cfg
+assert cfg['max_tokens'] == 512, cfg
+assert cfg['gpu_layers'] == 0 and cfg['coding_model'] == 'existing-model.gguf', cfg
+
+# CPU settings are deliberately bounded for the 4-core / 8-thread target.
+captured = {{}}
+class FakeLlama:
+    def __init__(self, **kwargs):
+        captured.update(kwargs)
+worker = m.InferenceWorker('test', [], 'model.gguf', cfg, 'test')
+worker._load_llama(FakeLlama, 0)
+assert captured['n_ctx'] == 4096, captured
+assert captured['n_threads'] == 4 and captured['n_threads_batch'] == 4, captured
+assert captured['n_batch'] == 128, captured
+
+# The compact prompt retains every tool and argument contract without
+# embedding long per-argument prose descriptions.
+class FakeBridge:
+    tools = [
+        {{'name':'list_roblox_studios','description':'List connected Studio sessions with extra prose.',
+          'inputSchema':{{'type':'object','required':['studio_id'],
+                         'properties':{{'studio_id':{{'type':'string','description':'A very long description.'}},
+                                       'mode':{{'type':'string','enum':['Edit','Play']}}}}}}}},
+        {{'name':'script_read','description':'Read a script source.',
+          'inputSchema':{{'type':'object','properties':{{'path':{{'type':'string'}}}}}}}}
+    ]
+worker = m.StudioAgentWorker('inspect', 'model.gguf', cfg, FakeBridge())
+brief = json.loads(worker._tool_brief())
+assert [x['name'] for x in brief] == ['list_roblox_studios','script_read'], brief
+assert brief[0]['args']['mode']['enum'] == ['Edit','Play'], brief
+assert 'description' not in brief[0]['args']['studio_id'], brief
+print('PERFORMANCE_PROFILE_OK')
+"""
+    r = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, timeout=90)
+    assert r.returncode == 0 and "PERFORMANCE_PROFILE_OK" in r.stdout, f"stdout={r.stdout}\\nstderr={r.stderr}"
+
+
 # 2) Sohbet hafizasi, uygulama kapanip acildiktan sonra korunuyor mu -------
 def test_memory_persists_across_restart():
     env, d = fresh_env("memory")
@@ -269,6 +323,7 @@ def test_studio_bridge_roundtrip():
 
 def main():
     run_test("Config kaydet/yukle", test_config_roundtrip)
+    run_test("Donanim profili, eski config guncellemesi ve Studio prompt sikistirma", test_performance_profile_and_studio_prompt_compaction)
     run_test("Sohbet hafizasi kapat/ac sonrasi korunuyor", test_memory_persists_across_restart)
     run_test("Uygulama aciliyor ve sohbet arayuzu calisiyor", test_app_opens_and_chat_ui_present)
     run_test("Genel model: indirme + yukleme + cevap uretme (uctan uca gercek)", test_general_model_download_load_infer)
