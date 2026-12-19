@@ -162,7 +162,16 @@ local function runCommand(command)
                 props[property] = value
             end
         end
-        local attrs = target:GetAttributes()
+        local attrs = {}
+        for key, value in pairs(target:GetAttributes()) do
+            local kind = typeof(value)
+            if kind == "Vector3" then value = {x=value.X,y=value.Y,z=value.Z}
+            elseif kind == "Vector2" then value = {x=value.X,y=value.Y}
+            elseif kind == "Color3" then value = {r=value.R,g=value.G,b=value.B}
+            elseif kind == "CFrame" or kind == "EnumItem" or kind == "BrickColor" then value = tostring(value)
+            end
+            attrs[key] = value
+        end
         local children = {}
         for _, child in ipairs(target:GetChildren()) do
             table.insert(children, {name=child.Name,class=child.ClassName,path=fullPath(child)})
