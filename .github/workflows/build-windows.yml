@@ -93,6 +93,9 @@ jobs:
 
       - name: Otomatik fonksiyon testleri
         shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
         run: python tests\ci_tests.py
 
       - name: Kurulum ve kaldirma testi
