@@ -1,24 +1,31 @@
 # PyInstaller spec for OYA Core.
 # Builds a windowed (no console) onedir application. onedir is used instead
 # of onefile because llama-cpp-python ships compiled native libraries
-# (llama.dll / ggml dlls) that are safer unpacked on disk than extracted to a
-# temp folder on every launch.
+# (llama.dll / ggml DLLs) that must remain unpacked beside the application.
 #
-# Build with:  pyinstaller installer\oya.spec --distpath installer\dist --workpath installer\build
+# Build with: pyinstaller installer\\oya.spec --distpath installer\\dist --workpath installer\\build
 import sys
 from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_all
 
 block_cipher = None
 APP_ROOT = Path(SPECPATH).resolve().parent  # repo root (parent of installer/)
 APP_PY = APP_ROOT / "app" / "OYA_Core.py"
 ASSETS = APP_ROOT / "app" / "assets"
 
+# llama-cpp-python is not a pure-Python dependency. Importing only the
+# top-level package is insufficient: its Python modules, package data and
+# native DLLs (normally under llama_cpp/lib) must all be present in the
+# frozen application. collect_all preserves package-relative destinations.
+llama_datas, llama_binaries, llama_hiddenimports = collect_all("llama_cpp")
+
 a = Analysis(
     [str(APP_PY)],
     pathex=[str(APP_ROOT / "app")],
-    binaries=[],
-    datas=[(str(ASSETS), "assets")],
-    hiddenimports=["llama_cpp"],
+    binaries=llama_binaries,
+    datas=[(str(ASSETS), "assets")] + llama_datas,
+    hiddenimports=llama_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
