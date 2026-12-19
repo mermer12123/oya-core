@@ -247,9 +247,9 @@ class InferenceWorker(QThread):
             # yazabilir. Bilinen nihai-cevap ayiraclarindan sonrasini goster.
             import re
             final_markers = (
-                r"(?is)Final\\s+(?:Polish|Answer)(?:\\s*\\([^)]*\\))?\\s*:\\s*",
-                r"(?is)Nihai\\s+Cevap\\s*:\\s*",
-                r"(?is)Son\\s+Cevap\\s*:\\s*",
+                r"(?is)Final\s+(?:Polish|Answer)(?:\s*\([^)]*\))?\s*:\s*",
+                r"(?is)Nihai\s+Cevap\s*:\s*",
+                r"(?is)Son\s+Cevap\s*:\s*",
             )
             for marker in final_markers:
                 matches = list(re.finditer(marker, answer))
@@ -258,7 +258,7 @@ class InferenceWorker(QThread):
                     break
             # Dusunme metni ayirac olmadan geldiyse ic muhakemeyi kullaniciya
             # gostermek yerine guvenli, kisa bir yanitla degistir.
-            if re.search(r"(?i)thinking\\s+process|analyze\\s+the\\s+request|final\\s+polish", answer):
+            if re.search(r"(?i)thinking\s+process|analyze\s+the\s+request|final\s+polish", answer):
                 answer = "Merhaba! Ben OYA Core. Size nasil yardimci olabilirim?"
             if not answer:
                 answer = "Model bos yanit dondurdu. Istegini biraz farkli ifade ederek tekrar deneyebilirsin."
