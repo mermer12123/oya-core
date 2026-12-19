@@ -347,6 +347,12 @@ class StudioAgentWorker(QThread):
                 '{"action":"inspect_tree","payload":{"path":"game/Workspace","max_depth":3,"max_nodes":60}} veya '
                 '{"action":"get_selection","payload":{}} veya '
                 '{"action":"get_script_source","payload":{"path":"game/ServerScriptService/Script"}} veya '
+                '{"action":"get_instance_details","payload":{"path":"game/Workspace/Part"}} veya '
+                '{"action":"rename_instance","payload":{"path":"...","name":"YeniAd"}} veya '
+                '{"action":"move_instance","payload":{"path":"...","parent_path":"game/Workspace/Folder"}} veya '
+                '{"action":"clone_instance","payload":{"path":"...","parent_path":"...","name":"Kopya"}} veya '
+                '{"action":"set_attribute","payload":{"path":"...","name":"Key","value":"Value"}} veya '
+                '{"action":"remove_attribute","payload":{"path":"...","name":"Key"}} veya '
                 '{"action":"set_script_source","payload":{"path":"...","source":"...Lua..."}} veya '
                 '{"action":"create_script","payload":{"parent_path":"game/ServerScriptService","name":"...","class_name":"Script|LocalScript|ModuleScript","source":"...Lua..."}} veya '
                 '{"action":"create_instance","payload":{"parent_path":"game/StarterGui","name":"MainGui","class_name":"ScreenGui","properties":{"ResetOnSpawn":false}}} veya '
@@ -357,7 +363,9 @@ class StudioAgentWorker(QThread):
                 '{"action":"final","message":"Kullanıcıya Türkçe sonuç"}. '
                 "create_instance ile Part, Model, Folder, ScreenGui, Frame, TextLabel, TextButton, ImageLabel, UIListLayout ve UICorner gibi nesneler oluşturabilirsin. "
                 "Vector3, Color3 ve UDim2 değerlerinde __type ve value alanlarını içeren türlendirilmiş nesneler kullan. "
-                "Önce mevcut yapıyı incele, sonra değişiklik yap. Script değiştirmeden önce kaynak kodunu oku. "
+                "Önce mevcut yapıyı incele, sonra değişiklik yap. Gerektiğinde get_instance_details ile nesne özelliklerini, özniteliklerini ve çocuklarını oku. "
+                "Nesneleri rename_instance, move_instance ve clone_instance ile yönet; oyun nesnelerine özel veri eklemek için set_attribute kullan. "
+                "Script değiştirmeden önce kaynak kodunu oku. Her değişiklikten sonra sonucu tekrar inceleyerek doğrula. "
                 "Kullanıcı hazır içerik istediğinde Creator Store/Toolbox ücretsiz model araması için önce search_free_models kullan; sonuçları ad, üretici ve açıklamaya göre değerlendir, sonra uygun asset_id ile insert_asset çağır. "
                 "Ücretli içerik satın alma veya ödeme yapma. Üçüncü taraf modelin içindeki scriptler güvenlik için içe aktarılırken kaldırılır. "
                 "Bir adımın sonucunu aldıktan sonra devam et; en fazla 7 araç adımı kullan. "
@@ -368,7 +376,9 @@ class StudioAgentWorker(QThread):
                         {"role": "user", "content": self.prompt}]
             allowed = {"inspect_tree", "get_selection", "get_script_source",
                        "set_script_source", "create_script", "create_instance", "create_part",
-                       "set_property", "search_free_models", "insert_asset"}
+                       "set_property", "search_free_models", "insert_asset",
+                       "get_instance_details", "rename_instance", "move_instance",
+                       "clone_instance", "set_attribute", "remove_attribute"}
             for step in range(8):
                 self.status.emit(f"OYA Studio'yu inceliyor/çalışıyor ({step + 1}/8)...")
                 result = llm.create_chat_completion(
