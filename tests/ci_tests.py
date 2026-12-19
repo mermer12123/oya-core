@@ -21,6 +21,12 @@ import time
 import traceback
 from pathlib import Path
 
+# GitHub Actions Windows workers may default to cp1252. Force UTF-8 so
+# Turkish test names/details cannot crash the reporter while handling results.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = REPO_ROOT / "app"
 sys.path.insert(0, str(APP_DIR))
