@@ -131,13 +131,13 @@ class StudioMCP:
             )
         self._messages = queue.Queue()
         self._stderr_tail = []
-        # Use CALL with cmd.exe /c and omit /s. With /s, cmd strips the
-        # outer quotes in a way that leaves the quoted path as a literal
-        # command token on some Windows builds ("...mcp.bat" not recognized).
-        command = f'call "{mcp_bat}"'
+        # Let Python launch batch files through the Windows command shell.
+        # Passing cmd.exe plus a quoted command in an argv list causes nested
+        # quote escaping; cmd.exe then treats the quoted path as the command.
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         self.process = subprocess.Popen(
-            ["cmd.exe", "/d", "/c", command],
+            str(mcp_bat),
+            shell=True,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
