@@ -32,7 +32,8 @@ from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QTextEdit, QLineEdit, QFileDialog, QComboBox, QFrame,
-    QMessageBox, QProgressBar, QDialog, QDialogButtonBox, QGroupBox
+    QMessageBox, QProgressBar, QDialog, QDialogButtonBox, QGroupBox,
+    QStackedWidget
 )
 
 APP_NAME = "OYA Core"
@@ -363,7 +364,19 @@ class OYAWindow(QMainWindow):
         self.resize(1120, 760)
         self.setMinimumSize(850, 600)
         self.setStyleSheet("""
-            QWidget { background: #111216; color: #eeeeef; font-family: 'Segoe UI'; font-size: 10pt; }
+            QWidget { background: #101116; color: #eeeeef; font-family: 'Segoe UI'; font-size: 10pt; }
+            QLabel#eyebrow { color: #cba45a; font-size: 8pt; font-weight: 700; letter-spacing: 1.5px; }
+            QLabel#pageTitle { color: #f3f0e9; font-size: 24pt; font-weight: 700; }
+            QLabel#modelStatus { color: #c9c6bd; font-size: 9pt; padding: 10px; background: #1d1e25; border: 1px solid #30313a; border-radius: 9px; }
+            QLabel#status { color: #aaaab2; padding: 4px; }
+            QLabel#cardValue { color: #f0d49a; font-size: 17pt; font-weight: 700; }
+            QFrame#hero { background: #211e18; border: 1px solid #59482a; border-radius: 16px; }
+            QFrame#statCard, QFrame#panel { background: #191a21; border: 1px solid #2d2e37; border-radius: 13px; }
+            QPushButton#nav { text-align: left; background: transparent; border: 1px solid transparent; color: #c6c5ca; padding: 12px 13px; border-radius: 9px; }
+            QPushButton#nav:hover { background: #22232b; border-color: #383944; color: #ffffff; }
+            QPushButton#nav[active="true"] { background: #30291d; border: 1px solid #735b30; color: #f0d49a; font-weight: 700; }
+            QPushButton#quick { text-align: left; background: #22232b; border: 1px solid #343640; padding: 10px 12px; }
+            QTextEdit#chatView { background: #15161c; border: 1px solid #2b2d36; border-radius: 12px; padding: 16px; }
             QFrame#sidebar { background: #17181e; border-right: 1px solid #2a2b32; }
             QLabel#brand { color: #e7bd68; font-size: 25pt; font-weight: 700; letter-spacing: 2px; }
             QLabel#sub { color: #999ba5; font-size: 9pt; }
@@ -385,39 +398,160 @@ class OYAWindow(QMainWindow):
         self.refresh_model_status()
 
     def build_ui(self):
+        self.nav_buttons = {}
         root = QWidget(); self.setCentralWidget(root)
-        layout = QHBoxLayout(root); layout.setContentsMargins(0, 0, 0, 0); layout.setSpacing(0)
+        outer = QHBoxLayout(root); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
 
-        side = QFrame(); side.setObjectName("sidebar"); side.setFixedWidth(245)
-        sl = QVBoxLayout(side); sl.setContentsMargins(20, 24, 20, 20); sl.setSpacing(13)
+        side = QFrame(); side.setObjectName("sidebar"); side.setFixedWidth(252)
+        sl = QVBoxLayout(side); sl.setContentsMargins(20, 26, 20, 20); sl.setSpacing(10)
         brand = QLabel("OYA"); brand.setObjectName("brand")
-        sub = QLabel(f"CORE {APP_VERSION}  \u2022  UNIFIED LOCAL AI"); sub.setObjectName("sub")
-        sl.addWidget(brand); sl.addWidget(sub); sl.addSpacing(22)
-        self.new_btn = QPushButton("\uff0b  Yeni sohbet"); self.new_btn.clicked.connect(self.new_chat); sl.addWidget(self.new_btn)
-        self.settings_btn = QPushButton("\u2699  Model Merkezi"); self.settings_btn.clicked.connect(self.open_settings); sl.addWidget(self.settings_btn)
+        sub = QLabel("CORE 2.0  /  LOCAL INTELLIGENCE"); sub.setObjectName("sub")
+        sl.addWidget(brand); sl.addWidget(sub); sl.addSpacing(28)
+        section = QLabel("ÇALIŞMA ALANI"); section.setObjectName("sub"); sl.addWidget(section)
+        for key, label in (("home", "⌂   Genel Bakış"), ("chat", "✦   Yeni Sohbet"), ("memory", "▤   Proje Hafızası")):
+            btn = QPushButton(label); btn.setObjectName("nav"); btn.setCursor(Qt.PointingHandCursor)
+            btn.clicked.connect(lambda checked=False, page=key: self.show_page(page))
+            self.nav_buttons[key] = btn; sl.addWidget(btn)
+        sl.addSpacing(18)
+        section2 = QLabel("SİSTEM"); section2.setObjectName("sub"); sl.addWidget(section2)
+        self.model_btn = QPushButton("◈   Model Merkezi"); self.model_btn.setObjectName("nav")
+        self.model_btn.clicked.connect(self.open_settings); sl.addWidget(self.model_btn)
+        self.about_btn = QPushButton("ⓘ   OYA Hakkında"); self.about_btn.setObjectName("nav")
+        self.about_btn.clicked.connect(self.show_about); sl.addWidget(self.about_btn)
         sl.addStretch()
-        self.model_status = QLabel("Modeller kontrol ediliyor..."); self.model_status.setWordWrap(True); self.model_status.setObjectName("sub")
-        sl.addWidget(self.model_status)
-        foot = QLabel("ONE APP. TWO MODELS. YOUR CONTROL."); foot.setObjectName("sub"); sl.addWidget(foot)
-        layout.addWidget(side)
+        status_title = QLabel("MODEL DURUMU"); status_title.setObjectName("sub"); sl.addWidget(status_title)
+        self.model_status = QLabel("Modeller kontrol ediliyor...")
+        self.model_status.setWordWrap(True); self.model_status.setObjectName("modelStatus"); sl.addWidget(self.model_status)
+        foot = QLabel("PRIVATE  •  LOCAL  •  YOURS"); foot.setObjectName("sub"); sl.addWidget(foot)
+        outer.addWidget(side)
 
-        main = QWidget(); ml = QVBoxLayout(main); ml.setContentsMargins(26, 22, 26, 22); ml.setSpacing(14)
+        self.pages = QStackedWidget(); outer.addWidget(self.pages, 1)
+        self.home_page = self.build_home_page()
+        self.chat_page = self.build_chat_page()
+        self.memory_page = self.build_memory_page()
+        self.pages.addWidget(self.home_page); self.pages.addWidget(self.chat_page); self.pages.addWidget(self.memory_page)
+        self.show_page("home")
+
+    def _page_shell(self, eyebrow, heading, description):
+        page = QWidget()
+        layout = QVBoxLayout(page); layout.setContentsMargins(34, 28, 34, 28); layout.setSpacing(18)
+        labels = QVBoxLayout(); labels.setSpacing(4)
+        small = QLabel(eyebrow.upper()); small.setObjectName("eyebrow")
+        title = QLabel(heading); title.setObjectName("pageTitle")
+        desc = QLabel(description); desc.setObjectName("sub"); desc.setWordWrap(True)
+        labels.addWidget(small); labels.addWidget(title); labels.addWidget(desc)
+        top = QHBoxLayout(); top.addLayout(labels); top.addStretch(); layout.addLayout(top)
+        return page, layout
+
+    def _make_card(self, heading, value, detail):
+        card = QFrame(); card.setObjectName("statCard")
+        box = QVBoxLayout(card); box.setContentsMargins(18, 16, 18, 16); box.setSpacing(7)
+        h = QLabel(heading.upper()); h.setObjectName("sub")
+        v = QLabel(value); v.setObjectName("cardValue")
+        d = QLabel(detail); d.setObjectName("sub"); d.setWordWrap(True)
+        box.addWidget(h); box.addWidget(v); box.addWidget(d)
+        return card
+
+    def build_home_page(self):
+        page, layout = self._page_shell("OYA CORE  /  CONTROL CENTER", "Tekrar hoş geldin.",
+            "Yerel yapay zekâ çalışma alanın. Modellerin ve sohbetlerin bu bilgisayarda tutulur.")
+        hero = QFrame(); hero.setObjectName("hero")
+        hl = QVBoxLayout(hero); hl.setContentsMargins(24, 22, 24, 22); hl.setSpacing(10)
+        tag = QLabel("AUTONOMOUS WORKSPACE"); tag.setObjectName("eyebrow")
+        headline = QLabel("Fikirlerini projeye dönüştür.")
+        headline.setStyleSheet("font-size:22pt;font-weight:700;color:#f3e7ce;")
+        copy = QLabel("Sohbet et, kod geliştir ve çalışmalarını tek bir yerel merkezden yönet.")
+        copy.setObjectName("sub"); copy.setWordWrap(True)
+        start = QPushButton("Yeni sohbet başlat   →"); start.setObjectName("gold")
+        start.clicked.connect(self.start_new_chat)
+        hl.addWidget(tag); hl.addWidget(headline); hl.addWidget(copy); hl.addSpacing(6); hl.addWidget(start, 0, Qt.AlignLeft)
+        layout.addWidget(hero)
+        cards = QHBoxLayout(); cards.setSpacing(12)
+        self.general_card = self._make_card("Genel sohbet", "Kontrol ediliyor", "Qwen 3.5 4B")
+        self.coding_card = self._make_card("Kodlama modeli", "Kontrol ediliyor", "Roblox-Coder V2")
+        self.memory_card = self._make_card("Yerel hafıza", "Aktif", "Sohbet geçmişi bu cihazda saklanır")
+        cards.addWidget(self.general_card); cards.addWidget(self.coding_card); cards.addWidget(self.memory_card)
+        layout.addLayout(cards)
+        lower = QHBoxLayout(); lower.setSpacing(12)
+        quick = QFrame(); quick.setObjectName("panel")
+        ql = QVBoxLayout(quick); ql.setContentsMargins(20, 18, 20, 18)
+        qtitle = QLabel("HIZLI ERİŞİM"); qtitle.setObjectName("eyebrow"); ql.addWidget(qtitle)
+        for label, callback in (("Sohbete geç", lambda: self.show_page("chat")),
+                                ("Proje hafızasını aç", lambda: self.show_page("memory")),
+                                ("Modelleri yönet", self.open_settings)):
+            btn = QPushButton(label); btn.setObjectName("quick"); btn.clicked.connect(callback); ql.addWidget(btn)
+        lower.addWidget(quick, 1)
+        info = QFrame(); info.setObjectName("panel")
+        il = QVBoxLayout(info); il.setContentsMargins(20, 18, 20, 18)
+        it = QLabel("ÇALIŞMA PRENSİBİ"); it.setObjectName("eyebrow")
+        ib = QLabel("İki model aynı anda değil, sırayla belleğe yüklenir. Modeller indirildikten sonra sohbet işlemleri internet bağlantısı olmadan yapılabilir.")
+        ib.setWordWrap(True); ib.setObjectName("sub")
+        il.addWidget(it); il.addWidget(ib); il.addStretch()
+        lower.addWidget(info, 1); layout.addLayout(lower); layout.addStretch()
+        return page
+
+    def build_chat_page(self):
+        page, layout = self._page_shell("OYA CORE  /  ASSISTANT", "Sohbet",
+            "Genel sohbet veya Roblox kodlama modunu seçerek devam et.")
         top = QHBoxLayout()
-        title = QLabel("OYA Core"); title.setStyleSheet("font-size: 19pt; font-weight: 650;")
-        self.mode = QComboBox(); self.mode.addItems(["Otomatik secim", "Genel sohbet", "Kodlama / Roblox"]); self.mode.setFixedWidth(190)
-        top.addWidget(title); top.addStretch(); top.addWidget(QLabel("Calisma modu")); top.addWidget(self.mode)
-        ml.addLayout(top)
-        self.chat = QTextEdit(); self.chat.setReadOnly(True); self.chat.setAcceptRichText(True)
-        self.chat.setStyleSheet("QTextEdit { background:#15161c; border:1px solid #2b2d36; padding:16px; }")
-        ml.addWidget(self.chat, 1)
-        self.status = QLabel("Hazir. Modelleri Model Merkezi icinden indir."); self.status.setStyleSheet("color:#a7a8b0;")
-        ml.addWidget(self.status)
-        self.progress = QProgressBar(); self.progress.setRange(0, 100); self.progress.setValue(0); self.progress.setVisible(False); ml.addWidget(self.progress)
-        row = QHBoxLayout(); self.input = QLineEdit(); self.input.setPlaceholderText("OYA'ya bir sey sor...")
+        mode_label = QLabel("ÇALIŞMA MODU"); mode_label.setObjectName("eyebrow")
+        self.mode = QComboBox(); self.mode.addItems(["Otomatik secim", "Genel sohbet", "Kodlama / Roblox"])
+        self.mode.setFixedWidth(210)
+        top.addWidget(mode_label); top.addStretch(); top.addWidget(self.mode); layout.addLayout(top)
+        self.chat = QTextEdit(); self.chat.setReadOnly(True); self.chat.setAcceptRichText(True); self.chat.setObjectName("chatView")
+        layout.addWidget(self.chat, 1)
+        self.status = QLabel("Hazır. Model durumunu sol menüden kontrol edebilirsin."); self.status.setObjectName("status")
+        layout.addWidget(self.status)
+        self.progress = QProgressBar(); self.progress.setRange(0, 100); self.progress.setValue(0)
+        self.progress.setVisible(False); layout.addWidget(self.progress)
+        row = QHBoxLayout(); row.setSpacing(10)
+        self.input = QLineEdit(); self.input.setPlaceholderText("OYA'ya bir şey sor...")
         self.input.returnPressed.connect(self.send_message)
-        self.send_btn = QPushButton("Gonder  \u27a4"); self.send_btn.setObjectName("gold"); self.send_btn.clicked.connect(self.send_message)
-        row.addWidget(self.input, 1); row.addWidget(self.send_btn); ml.addLayout(row)
-        layout.addWidget(main, 1)
+        self.send_btn = QPushButton("Gönder   ➤"); self.send_btn.setObjectName("gold"); self.send_btn.clicked.connect(self.send_message)
+        row.addWidget(self.input, 1); row.addWidget(self.send_btn); layout.addLayout(row)
+        return page
+
+    def build_memory_page(self):
+        page, layout = self._page_shell("OYA CORE  /  MEMORY", "Proje Hafızası",
+            "Bu bölüm, bu bilgisayarda saklanan sohbet geçmişini gösterir.")
+        panel = QFrame(); panel.setObjectName("panel")
+        pl = QVBoxLayout(panel); pl.setContentsMargins(20, 18, 20, 18)
+        heading = QLabel("SON KONUŞMALAR"); heading.setObjectName("eyebrow"); pl.addWidget(heading)
+        self.memory_view = QTextEdit(); self.memory_view.setReadOnly(True); self.memory_view.setObjectName("chatView")
+        pl.addWidget(self.memory_view, 1)
+        refresh = QPushButton("Geçmişi yenile"); refresh.setObjectName("quick")
+        refresh.clicked.connect(self.refresh_memory_view); pl.addWidget(refresh, 0, Qt.AlignRight)
+        layout.addWidget(panel, 1)
+        return page
+
+    def show_page(self, key):
+        self.pages.setCurrentIndex({"home": 0, "chat": 1, "memory": 2}.get(key, 0))
+        for name, button in self.nav_buttons.items():
+            button.setProperty("active", name == key)
+            button.style().unpolish(button); button.style().polish(button)
+        if key == "memory": self.refresh_memory_view()
+        if key == "chat" and hasattr(self, "input"): self.input.setFocus()
+
+    def start_new_chat(self):
+        self.chat.clear()
+        self.append_message("OYA", "Yeni sohbet hazır. Önceki konuşmalar yerel hafızada saklanmaya devam eder.")
+        self.show_page("chat")
+        self.input.setFocus()
+
+    def refresh_memory_view(self):
+        if not hasattr(self, "memory_view"): return
+        rows = recent_history(40); self.memory_view.clear()
+        if not rows:
+            self.memory_view.setPlainText("Henüz kaydedilmiş bir konuşma yok.")
+            return
+        for role, content in rows:
+            self.memory_view.append(("SEN" if role == "user" else "OYA") + "\n" + content + "\n")
+
+    def show_about(self):
+        QMessageBox.information(self, "OYA Core hakkında",
+            "OYA Core 2.0\nYerel yapay zekâ çalışma alanı\n\n"
+            "Genel sohbet ve Roblox kodlama modelleri sırayla çalışır. "
+            "Sohbet geçmişi bu bilgisayardaki yerel veritabanında saklanır.")
 
     def append_message(self, who, text):
         safe = (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>"))
@@ -432,15 +566,19 @@ class OYAWindow(QMainWindow):
             self.append_message("Sen" if role == "user" else "OYA", content)
 
     def new_chat(self):
-        reply = QMessageBox.question(self, "Yeni sohbet", "Yeni sohbet baslatilsin mi? Eski sohbet hafizada kalacak.")
+        reply = QMessageBox.question(self, "Yeni sohbet", "Yeni sohbet başlatılsın mı? Eski sohbet hafızada kalacak.")
         if reply == QMessageBox.Yes:
-            self.chat.clear()
-            self.append_message("OYA", "Yeni sohbet hazir. Onceki konusmalar yerel hafizada sakli.")
+            self.start_new_chat()
 
     def refresh_model_status(self):
-        g = "\u2713 Genel model" if self.config.get("general_model") else "\u25cb Genel model secilmedi"
-        c = "\u2713 Kodlama modeli" if self.config.get("coding_model") else "\u25cb Kodlama modeli secilmedi"
-        self.model_status.setText(g + "\n" + c + "\n\nModeller sirayla yuklenir.")
+        g_ready = bool(self.config.get("general_model"))
+        c_ready = bool(self.config.get("coding_model"))
+        g = "✓ Genel model hazır" if g_ready else "○ Genel model seçilmedi"
+        c = "✓ Kodlama modeli hazır" if c_ready else "○ Kodlama modeli seçilmedi"
+        self.model_status.setText(g + "\n" + c + "\n\nModeller sırayla yüklenir.")
+        if hasattr(self, "general_card"):
+            self.general_card.findChild(QLabel, "cardValue").setText("Hazır" if g_ready else "Eksik")
+            self.coding_card.findChild(QLabel, "cardValue").setText("Hazır" if c_ready else "Eksik")
 
     def open_settings(self):
         dlg = QDialog(self)
