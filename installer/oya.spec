@@ -13,13 +13,14 @@ ASSETS = APP_ROOT / "app" / "assets"
 # hiddenimports=["llama_cpp"] alone is insufficient: it omits the package's
 # runtime lib directory, causing WinError 3 when Llama is imported.
 llama_datas, llama_binaries, llama_hiddenimports = collect_all("llama_cpp")
+tts_datas, tts_binaries, tts_hiddenimports = collect_all("pyttsx3")
 
 a = Analysis(
     [str(APP_PY)],
     pathex=[str(APP_ROOT / "app")],
-    binaries=llama_binaries,
-    datas=[(str(ASSETS), "assets")] + llama_datas,
-    hiddenimports=llama_hiddenimports,
+    binaries=llama_binaries + tts_binaries,
+    datas=[(str(ASSETS), "assets")] + llama_datas + tts_datas,
+    hiddenimports=llama_hiddenimports + tts_hiddenimports + ["pyttsx3.drivers.sapi5", "win32com.client", "pythoncom", "pywintypes"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
