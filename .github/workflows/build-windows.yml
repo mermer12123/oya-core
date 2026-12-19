@@ -1,0 +1,96 @@
+name: OYA Core 2.0 - Windows build & test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+# CI maliyetini kontrol altinda tutmak icin: ayni anda yalnizca bir kosu,
+# yenisi baslayinca eskisi iptal edilir.
+concurrency:
+  group: oya-windows-build
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python kurulumu
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Inno Setup kurulumu (chocolatey ile)
+        run: choco install innosetup -y --no-progress
+
+      - name: Python bagimliliklari (PySide6, llama-cpp-python CPU, pyinstaller)
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          # Kaynaktan derlemeyi (uzun surer) onlemek icin onceden derlenmis
+          # CPU tekerlegini kullan; gercek, calisan bir llama.cpp motoru,
+          # sadece derleme adimi atlaniyor.
+          pip install PySide6==6.* pyinstaller>=6.10
+          pip install llama-cpp-python --prefer-binary --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+          pip install pefile
+
+      - name: PyInstaller ile paketleme (konsolsuz)
+        shell: pwsh
+        run: |
+          pyinstaller installer\oya.spec --distpath installer\dist --workpath installer\build --noconfirm
+          if (-not (Test-Path "installer\dist\OYA Core\OYA Core.exe")) {
+            Write-Error "PyInstaller ciktisi bulunamadi: installer\dist\OYA Core\OYA Core.exe"
+            exit 1
+          }
+          Get-Item "installer\dist\OYA Core\OYA Core.exe" | Select-Object FullName, Length
+
+      - name: PE basligi kontrolu - exe konsol penceresi acmiyor mu
+        shell: pwsh
+        run: python tests\check_no_console.py "installer\dist\OYA Core\OYA Core.exe"
+
+      - name: Inno Setup ile OYA_Setup.exe derlemesi
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc installer\oya_setup.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "installer\output\OYA_Setup.exe")) {
+            Write-Error "OYA_Setup.exe uretilmedi."
+            exit 1
+          }
+          $item = Get-Item "installer\output\OYA_Setup.exe"
+          Write-Host "OYA_Setup.exe boyutu: $($item.Length) bayt ($([math]::Round($item.Length/1MB,2)) MB)"
+          Write-Host "OYA_Setup.exe konumu: $($item.FullName)"
+
+      - name: PE basligi kontrolu - kurulum sihirbazi (Setup) da konsol acmiyor
+        shell: pwsh
+        run: python tests\check_no_console.py "installer\output\OYA_Setup.exe"
+
+      - name: Otomatik fonksiyon testleri (indirme / yukleme / cikarim / hafiza / GUI)
+        shell: pwsh
+        run: python tests\ci_tests.py
+
+      - name: Kurulum / kaldirma testi (gercek Inno Setup sihirbazi, sessiz bayraklarla)
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tests\installer_test.ps1 "installer\output\OYA_Setup.exe"
+
+      - name: Test sonuclarini yukle (basarisiz olsa bile)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-sonuclari
+          path: results.md
+          if-no-files-found: ignore
+
+      - name: OYA_Setup.exe artifact olarak yukle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OYA_Setup
+          path: installer/output/OYA_Setup.exe
+          if-no-files-found: warn
