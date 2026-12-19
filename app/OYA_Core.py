@@ -23,7 +23,8 @@ halidir. Degisiklikler (OYA_Setup.exe gereksinimleri icin):
     --windowed) paketlenebilir; yakalanmayan hatalar QMessageBox ile
     gosterilir, sessizce kapanmaz.
 """
-import sys, json, sqlite3, traceback, urllib.request, urllib.error, urllib.parse, shutil, os
+import sys, json, sqlite3, traceback, urllib.request, urllib.error, urllib.parse, shutil, os, secrets
+from studio_bridge import StudioBridge
 from pathlib import Path
 from datetime import datetime
 
@@ -72,6 +73,7 @@ DEFAULT_CONFIG = {
     "max_tokens": 700,
     "download_dir": str(MODEL_DIR),
     "voice_enabled": True,
+    "studio_token": "",
 }
 
 MODEL_CATALOG = {
@@ -300,6 +302,94 @@ class SpeechWorker(QThread):
             self.failed.emit(str(exc))
 
 
+
+class StudioAgentWorker(QThread):
+    finished_text = Signal(str)
+    failed = Signal(str)
+    status = Signal(str)
+
+    def __init__(self, prompt, model_path, config, bridge):
+        super().__init__()
+        self.prompt = prompt
+        self.model_path = model_path
+        self.config = config
+        self.bridge = bridge
+
+    def _parse_action(self, raw):
+        import re
+        text = raw.strip()
+        text = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", text, flags=re.I)
+        start, end = text.find("{"), text.rfind("}")
+        if start < 0 or end <= start:
+            raise ValueError("Model bir Studio komutu üretmedi. İsteğini daha açık yaz.")
+        return json.loads(text[start:end + 1])
+
+    def run(self):
+        try:
+            if not self.model_path or not Path(self.model_path).is_file():
+                self.failed.emit("Roblox-Coder V2 modeli bulunamadı. Model Merkezi'nden modeli seç.")
+                return
+            if not self.bridge.running:
+                self.failed.emit("Önce Roblox Studio sayfasından yerel bağlantıyı başlat.")
+                return
+            from llama_cpp import Llama
+            requested_gpu = int(self.config.get("gpu_layers", 0))
+            try:
+                llm = Llama(model_path=self.model_path, n_ctx=int(self.config.get("context_size", 2048)),
+                            n_gpu_layers=requested_gpu, verbose=False)
+            except Exception:
+                llm = Llama(model_path=self.model_path, n_ctx=int(self.config.get("context_size", 2048)),
+                            n_gpu_layers=0, verbose=False)
+            system = (
+                "Sen OYA'sın ve Roblox Studio içinde çalışan bir oyun geliştirme ajanısın. "
+                "Kullanıcının istediği işi Studio araçlarıyla gerçekten yap. Yalnızca tek bir JSON nesnesi döndür; "
+                "Markdown veya açıklama yazma. Şema: "
+                '{"action":"inspect_tree","payload":{"path":"game/Workspace","max_depth":3,"max_nodes":60}} veya '
+                '{"action":"get_selection","payload":{}} veya '
+                '{"action":"get_script_source","payload":{"path":"game/ServerScriptService/Script"}} veya '
+                '{"action":"set_script_source","payload":{"path":"...","source":"...Lua..."}} veya '
+                '{"action":"create_script","payload":{"parent_path":"game/ServerScriptService","name":"...","class_name":"Script|LocalScript|ModuleScript","source":"...Lua..."}} veya '
+                '{"action":"create_part","payload":{"parent_path":"game/Workspace","name":"...","position":[0,5,0],"size":[4,1,4],"anchored":true}} veya '
+                '{"action":"set_property","payload":{"path":"...","property":"Name|Anchored|CanCollide|Transparency|Reflectance|Material","value":"..."}} veya '
+                '{"action":"final","message":"Kullanıcıya Türkçe sonuç"}. '
+                "Önce mevcut yapıyı incele, sonra değişiklik yap. Script değiştirmeden önce kaynak kodunu oku. "
+                "Bir adımın sonucunu aldıktan sonra devam et; en fazla 7 araç adımı kullan. "
+                "Silme, oyun yayınlama, hesap/şifre işlemi, satın alma veya dış ağa erişim yapma. "
+                "Komutları tahmin etme; gerçek Studio sonucuna dayan. Her zaman Türkçe yanıt ver."
+            )
+            messages = [{"role": "system", "content": system},
+                        {"role": "user", "content": self.prompt}]
+            allowed = {"inspect_tree", "get_selection", "get_script_source",
+                       "set_script_source", "create_script", "create_part", "set_property"}
+            for step in range(8):
+                self.status.emit(f"OYA Studio'yu inceliyor/çalışıyor ({step + 1}/8)...")
+                result = llm.create_chat_completion(
+                    messages=messages, temperature=0.15, max_tokens=900
+                )
+                raw = result["choices"][0]["message"].get("content", "")
+                action = self._parse_action(raw)
+                name = action.get("action")
+                if name == "final":
+                    self.finished_text.emit(str(action.get("message", "İşlem tamamlandı.")))
+                    del llm
+                    return
+                if name not in allowed:
+                    raise ValueError("Model desteklenmeyen bir Studio komutu üretti.")
+                payload = action.get("payload") or {}
+                self.status.emit("Studio komutu çalıştırılıyor: " + name)
+                tool_result = self.bridge.execute(name, payload, timeout=18.0)
+                compact = json.dumps(tool_result, ensure_ascii=False)
+                if len(compact) > 6500:
+                    compact = compact[:6500] + "... (sonuç kısaltıldı)"
+                messages.append({"role": "assistant", "content": raw})
+                messages.append({"role": "user", "content": "STUDIO_ARACI_SONUCU: " + compact +
+                                "\nGerçek sonuca göre sonraki adımı seç veya final yanıtı ver."})
+            self.finished_text.emit("Güvenli adım sınırına ulaştım. Mevcut sonuçları inceleyip devam komutu verebilirsin.")
+            del llm
+        except Exception as exc:
+            self.failed.emit(f"Studio ajanı işlemi tamamlayamadı: {exc}")
+
+
 class ModelDownloadWorker(QThread):
     progress = Signal(int, str)
     completed = Signal(str, str)
@@ -387,6 +477,11 @@ class OYAWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.config = load_config()
+        if not self.config.get("studio_token"):
+            self.config["studio_token"] = secrets.token_urlsafe(32)
+            save_config(self.config)
+        self.studio_bridge = StudioBridge(self.config["studio_token"], USER_DIR / "studio_backups")
+        self.studio_worker = None
         self.worker = None
         self.download_worker = None
         self.speech_worker = None
@@ -446,6 +541,8 @@ class OYAWindow(QMainWindow):
         section2 = QLabel("SİSTEM"); section2.setObjectName("sub"); sl.addWidget(section2)
         self.model_btn = QPushButton("◈   Model Merkezi"); self.model_btn.setObjectName("nav")
         self.model_btn.clicked.connect(self.open_settings); sl.addWidget(self.model_btn)
+        self.studio_btn = QPushButton("▣   Roblox Studio"); self.studio_btn.setObjectName("nav")
+        self.studio_btn.clicked.connect(lambda: self.show_page("studio")); sl.addWidget(self.studio_btn)
         self.about_btn = QPushButton("ⓘ   OYA Hakkında"); self.about_btn.setObjectName("nav")
         self.about_btn.clicked.connect(self.show_about); sl.addWidget(self.about_btn)
         sl.addStretch()
@@ -459,7 +556,8 @@ class OYAWindow(QMainWindow):
         self.home_page = self.build_home_page()
         self.chat_page = self.build_chat_page()
         self.memory_page = self.build_memory_page()
-        self.pages.addWidget(self.home_page); self.pages.addWidget(self.chat_page); self.pages.addWidget(self.memory_page)
+        self.studio_page = self.build_studio_page()
+        self.pages.addWidget(self.home_page); self.pages.addWidget(self.chat_page); self.pages.addWidget(self.memory_page); self.pages.addWidget(self.studio_page)
         self.show_page("home")
 
     def _page_shell(self, eyebrow, heading, description):
@@ -546,6 +644,99 @@ class OYAWindow(QMainWindow):
         row.addWidget(self.input, 1); row.addWidget(self.send_btn); layout.addLayout(row)
         return page
 
+
+    def build_studio_page(self):
+        page, layout = self._page_shell("OYA CORE  /  ROBLOX STUDIO", "Studio kontrol merkezi",
+            "OYA, Roblox Studio eklentisi üzerinden Explorer'ı okuyabilir, scriptleri inceleyebilir ve proje öğeleri oluşturabilir.")
+        panel = QFrame(); panel.setObjectName("panel")
+        pl = QVBoxLayout(panel); pl.setContentsMargins(20, 18, 20, 18); pl.setSpacing(12)
+        self.studio_status = QLabel("Bağlantı kurulmadı. Önce eklentiyi yükle.")
+        self.studio_status.setWordWrap(True); self.studio_status.setObjectName("modelStatus")
+        pl.addWidget(self.studio_status)
+        row = QHBoxLayout()
+        install = QPushButton("Studio eklentisini yükle")
+        start = QPushButton("Bağlantıyı başlat")
+        stop = QPushButton("Bağlantıyı durdur")
+        install.clicked.connect(self.install_studio_plugin)
+        start.clicked.connect(self.start_studio_bridge)
+        stop.clicked.connect(self.stop_studio_bridge)
+        row.addWidget(install); row.addWidget(start); row.addWidget(stop)
+        pl.addLayout(row)
+        actions = QHBoxLayout()
+        inspect = QPushButton("Workspace'i incele")
+        selection = QPushButton("Seçili nesneleri incele")
+        inspect.clicked.connect(lambda: self.run_studio_agent("Workspace içindeki mevcut nesne yapısını incele ve kısa bir özet çıkar."))
+        selection.clicked.connect(lambda: self.run_studio_agent("Studio'da seçili nesneleri incele ve ne olduklarını açıkla."))
+        actions.addWidget(inspect); actions.addWidget(selection); pl.addLayout(actions)
+        self.studio_prompt = QLineEdit()
+        self.studio_prompt.setPlaceholderText("Örn. Workspace'e küçük bir test alanı oluştur...")
+        self.studio_prompt.returnPressed.connect(self.submit_studio_prompt)
+        ask = QPushButton("OYA'ya Studio görevi ver")
+        ask.setObjectName("gold"); ask.clicked.connect(self.submit_studio_prompt)
+        pl.addWidget(self.studio_prompt); pl.addWidget(ask)
+        self.studio_output = QTextEdit(); self.studio_output.setReadOnly(True)
+        self.studio_output.setObjectName("chatView")
+        self.studio_output.setPlaceholderText("Studio inceleme ve işlem sonuçları burada görünecek.")
+        layout.addWidget(panel); layout.addWidget(self.studio_output, 1)
+        return page
+
+    def install_studio_plugin(self):
+        try:
+            source = (APP_DIR / "assets" / "OYA_Studio_Bridge.lua").read_text(encoding="utf-8")
+            source = source.replace("__OYA_TOKEN__", self.config["studio_token"])
+            base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Roblox" / "Plugins"
+            base.mkdir(parents=True, exist_ok=True)
+            target = base / "OYA_Studio_Bridge.lua"
+            target.write_text(source, encoding="utf-8")
+            self.studio_status.setText("Eklenti yüklendi: " + str(target) + "\nRoblox Studio'yu kapatıp yeniden aç.")
+            QMessageBox.information(self, "OYA Studio Bridge", "Eklenti yüklendi. Roblox Studio'yu yeniden başlat; sonra Bağlantıyı başlat düğmesine bas.")
+        except Exception as exc:
+            QMessageBox.critical(self, "Eklenti yüklenemedi", str(exc))
+
+    def start_studio_bridge(self):
+        try:
+            self.studio_bridge.start()
+            self.studio_status.setText("Yerel bağlantı açık (127.0.0.1:8765). Roblox Studio eklentisinin çalışması bekleniyor.")
+        except Exception as exc:
+            QMessageBox.warning(self, "Bağlantı başlatılamadı", str(exc))
+
+    def stop_studio_bridge(self):
+        self.studio_bridge.stop()
+        self.studio_status.setText("Yerel bağlantı durduruldu.")
+
+    def run_studio_agent(self, prompt):
+        if self.studio_worker and self.studio_worker.isRunning():
+            return
+        if not self.studio_bridge.running:
+            self.studio_status.setText("Önce Bağlantıyı başlat düğmesine bas.")
+            return
+        model_path = self.config.get("coding_model", "")
+        if not model_path:
+            self.studio_status.setText("Roblox-Coder V2 modeli seçili değil. Model Merkezi'nden seç.")
+            return
+        self.studio_output.append("SEN: " + prompt)
+        self.studio_status.setText("OYA Studio görevi hazırlanıyor...")
+        self.studio_worker = StudioAgentWorker(prompt, model_path, self.config, self.studio_bridge)
+        self.studio_worker.status.connect(self.studio_status.setText)
+        self.studio_worker.finished_text.connect(self.on_studio_agent_done)
+        self.studio_worker.failed.connect(self.on_studio_agent_error)
+        self.studio_worker.start()
+
+    def submit_studio_prompt(self):
+        prompt = self.studio_prompt.text().strip()
+        if not prompt:
+            return
+        self.studio_prompt.clear()
+        self.run_studio_agent(prompt)
+
+    def on_studio_agent_done(self, message):
+        self.studio_output.append("OYA: " + message)
+        self.studio_status.setText("Studio görevi tamamlandı.")
+
+    def on_studio_agent_error(self, message):
+        self.studio_output.append("HATA: " + message)
+        self.studio_status.setText("Studio görevi tamamlanamadı.")
+
     def build_memory_page(self):
         page, layout = self._page_shell("OYA CORE  /  MEMORY", "Proje Hafızası",
             "Bu bölüm, bu bilgisayarda saklanan sohbet geçmişini gösterir.")
@@ -560,7 +751,7 @@ class OYAWindow(QMainWindow):
         return page
 
     def show_page(self, key):
-        self.pages.setCurrentIndex({"home": 0, "chat": 1, "memory": 2}.get(key, 0))
+        self.pages.setCurrentIndex({"home": 0, "chat": 1, "memory": 2, "studio": 3}.get(key, 0))
         for name, button in self.nav_buttons.items():
             button.setProperty("active", name == key)
             button.style().unpolish(button); button.style().polish(button)
@@ -770,6 +961,7 @@ class OYAWindow(QMainWindow):
             QMessageBox.warning(self, "OYA calisiyor", "Model yanit uretirken uygulamayi kapatmadan once islemin bitmesini bekle.")
             event.ignore()
         else:
+            self.studio_bridge.stop()
             event.accept()
 
 
