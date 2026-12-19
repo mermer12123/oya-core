@@ -352,10 +352,14 @@ class StudioAgentWorker(QThread):
                 '{"action":"create_instance","payload":{"parent_path":"game/StarterGui","name":"MainGui","class_name":"ScreenGui","properties":{"ResetOnSpawn":false}}} veya '
                 '{"action":"create_part","payload":{"parent_path":"game/Workspace","name":"...","position":[0,5,0],"size":[4,1,4],"anchored":true}} veya '
                 '{"action":"set_property","payload":{"path":"...","property":"Name|Anchored|CanCollide|Transparency|Reflectance|Material","value":"..."}} veya '
+                '{"action":"search_free_models","payload":{"query":"aranan model","page":1}} veya '
+                '{"action":"insert_asset","payload":{"asset_id":123456789,"parent_path":"game/Workspace","name":"ModelAdi"}} veya '
                 '{"action":"final","message":"Kullanıcıya Türkçe sonuç"}. '
                 "create_instance ile Part, Model, Folder, ScreenGui, Frame, TextLabel, TextButton, ImageLabel, UIListLayout ve UICorner gibi nesneler oluşturabilirsin. "
                 "Vector3, Color3 ve UDim2 değerlerinde __type ve value alanlarını içeren türlendirilmiş nesneler kullan. "
                 "Önce mevcut yapıyı incele, sonra değişiklik yap. Script değiştirmeden önce kaynak kodunu oku. "
+                "Kullanıcı hazır içerik istediğinde Creator Store/Toolbox ücretsiz model araması için önce search_free_models kullan; sonuçları ad, üretici ve açıklamaya göre değerlendir, sonra uygun asset_id ile insert_asset çağır. "
+                "Ücretli içerik satın alma veya ödeme yapma. Üçüncü taraf modelin içindeki scriptler güvenlik için içe aktarılırken kaldırılır. "
                 "Bir adımın sonucunu aldıktan sonra devam et; en fazla 7 araç adımı kullan. "
                 "Silme, oyun yayınlama, hesap/şifre işlemi, satın alma veya dış ağa erişim yapma. "
                 "Komutları tahmin etme; gerçek Studio sonucuna dayan. Her zaman Türkçe yanıt ver."
@@ -363,7 +367,8 @@ class StudioAgentWorker(QThread):
             messages = [{"role": "system", "content": system},
                         {"role": "user", "content": self.prompt}]
             allowed = {"inspect_tree", "get_selection", "get_script_source",
-                       "set_script_source", "create_script", "create_instance", "create_part", "set_property"}
+                       "set_script_source", "create_script", "create_instance", "create_part",
+                       "set_property", "search_free_models", "insert_asset"}
             for step in range(8):
                 self.status.emit(f"OYA Studio'yu inceliyor/çalışıyor ({step + 1}/8)...")
                 result = llm.create_chat_completion(
