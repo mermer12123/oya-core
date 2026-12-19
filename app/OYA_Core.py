@@ -45,8 +45,14 @@ APP_VERSION = "2.0"
 # TUTULMAZ, sadece gomulu varliklar (ikon vb.) icin kullanilir).
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
+    # PyInstaller 6 onedir veri dosyalarini varsayilan olarak _internal'a koyar.
+    RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
 else:
     APP_DIR = Path(__file__).resolve().parent
+    RESOURCE_DIR = APP_DIR
+ASSET_DIR = RESOURCE_DIR / "assets"
+if not ASSET_DIR.is_dir() and (APP_DIR / "assets").is_dir():
+    ASSET_DIR = APP_DIR / "assets"
 
 # Kullaniciya ozel, her zaman yazilabilir veri klasoru.
 def _user_data_root() -> Path:
@@ -532,7 +538,7 @@ class OYAWindow(QMainWindow):
             QProgressBar { border: 0; background: #282a32; border-radius: 4px; height: 7px; text-align: center; }
             QProgressBar::chunk { background: #d5aa53; border-radius: 4px; }
         """)
-        icon_path = APP_DIR / "assets" / "oya_icon.ico"
+        icon_path = ASSET_DIR / "oya_icon.ico"
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
         self.build_ui()
@@ -700,7 +706,7 @@ class OYAWindow(QMainWindow):
 
     def install_studio_plugin(self):
         try:
-            source = (APP_DIR / "assets" / "OYA_Studio_Bridge.lua").read_text(encoding="utf-8")
+            source = (ASSET_DIR / "OYA_Studio_Bridge.lua").read_text(encoding="utf-8")
             source = source.replace("__OYA_TOKEN__", self.config["studio_token"])
             base = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Roblox" / "Plugins"
             base.mkdir(parents=True, exist_ok=True)
