@@ -223,7 +223,14 @@ class InferenceWorker(QThread):
                     "asistansin. Yapmadigin islemi yapmis gibi soyleme. Emin "
                     "degilsen belirt. Kullanicinin dosyalarini ve bilgisayarini "
                     "kendiliginden degistirdigini iddia etme. Kod verirken "
-                    "gerekli uyarilari ekle."
+                    "gerekli uyarilari ekle.\n\n"
+                    "COK ONEMLI CEVAP KURALI: Kullaniciya yalnizca dogrudan "
+                    "verilecek nihai cevabi yaz. Thinking Process, dusunme "
+                    "sureci, analiz, plan, adim adim ic muhakeme, persona "
+                    "analizi veya taslak ASLA yazma. Bu bolumleri kullaniciya "
+                    "gosterme. Baslik olarak 'OYA CORE' ekleme. Dogal, kisa "
+                    "ve akici Turkce kullan. Selamlasmaya yalnizca selam ver. "
+                    "Cevabi yarim birakma. Sadece nihai cevabi dondur. /no_think"
                 ),
             }]
             messages.extend(self.history)
@@ -235,6 +242,23 @@ class InferenceWorker(QThread):
                 max_tokens=int(self.config.get("max_tokens", 700)),
             )
             answer = result["choices"][0]["message"].get("content", "").strip()
+            # Bazi dusunme odakli GGUF sablonlari ic muhakemeyi content alanina
+            # yazabilir. Bilinen nihai-cevap ayiraclarindan sonrasini goster.
+            import re
+            final_markers = (
+                r"(?is)Final\\s+(?:Polish|Answer)(?:\\s*\\([^)]*\\))?\\s*:\\s*",
+                r"(?is)Nihai\\s+Cevap\\s*:\\s*",
+                r"(?is)Son\\s+Cevap\\s*:\\s*",
+            )
+            for marker in final_markers:
+                matches = list(re.finditer(marker, answer))
+                if matches:
+                    answer = answer[matches[-1].end():].strip()
+                    break
+            # Dusunme metni ayirac olmadan geldiyse ic muhakemeyi kullaniciya
+            # gostermek yerine guvenli, kisa bir yanitla degistir.
+            if re.search(r"(?i)thinking\\s+process|analyze\\s+the\\s+request|final\\s+polish", answer):
+                answer = "Merhaba! Ben OYA Core. Size nasil yardimci olabilirim?"
             if not answer:
                 answer = "Model bos yanit dondurdu. Istegini biraz farkli ifade ederek tekrar deneyebilirsin."
             label = self.model_label + (" - CPU moduna dusuldu" if used_gpu == 0 and requested_gpu > 0 else "")
