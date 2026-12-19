@@ -729,13 +729,13 @@ class OYAWindow(QMainWindow):
     def start_studio_bridge(self):
         try:
             self.studio_bridge.start()
-            self.studio_status.setText("Yerel bağlantı açık (127.0.0.1:8765). Roblox Studio eklentisinin çalışması bekleniyor.")
+            self.studio_status.setText(f"Roblox Studio MCP bağlantısı kuruldu. {len(self.studio_bridge.tools)} araç hazır.")
         except Exception as exc:
             QMessageBox.warning(self, "Bağlantı başlatılamadı", str(exc))
 
     def stop_studio_bridge(self):
         self.studio_bridge.stop()
-        self.studio_status.setText("Yerel bağlantı durduruldu.")
+        self.studio_status.setText("Roblox Studio MCP bağlantısı durduruldu.")
 
     def run_studio_agent(self, prompt):
         if self.studio_worker and self.studio_worker.isRunning():
