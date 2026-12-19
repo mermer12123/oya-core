@@ -59,6 +59,69 @@ jobs:
           }
           Get-Item "installer\dist\OYA Core\OYA Core.exe" | Select-Object FullName, Length
 
+      - name: llama_cpp yerel kutuphane paket kontrolu
+        shell: pwsh
+        run: |
+          $root = Resolve-Path "installer\dist\OYA Core"
+          $lib = Get-ChildItem $root -Directory -Recurse | Where-Object { $_.FullName -match '\\llama_cpp\\lib        shell: pwsh
+        run: python tests\check_no_console.py "installer\dist\OYA Core\OYA Core.exe"
+
+      - name: Inno Setup ile OYA_Setup.exe derlemesi
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc installer\oya_setup.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "installer\output\OYA_Setup.exe")) {
+            Write-Error "OYA_Setup.exe uretilmedi."
+            exit 1
+          }
+          $item = Get-Item "installer\output\OYA_Setup.exe"
+          Write-Host "OYA_Setup.exe boyutu: $($item.Length) bayt ($([math]::Round($item.Length/1MB,2)) MB)"
+          Write-Host "OYA_Setup.exe konumu: $($item.FullName)"
+
+      - name: PE basligi kontrolu - kurulum sihirbazi (Setup) da konsol acmiyor
+        shell: pwsh
+        run: python tests\check_no_console.py "installer\output\OYA_Setup.exe"
+
+      - name: Otomatik fonksiyon testleri (indirme / yukleme / cikarim / hafiza / GUI)
+        shell: pwsh
+        run: python tests\ci_tests.py
+
+      - name: Kurulum / kaldirma testi (gercek Inno Setup sihirbazi, sessiz bayraklarla)
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tests\installer_test.ps1 "installer\output\OYA_Setup.exe"
+
+      - name: Test sonuclarini yukle (basarisiz olsa bile)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-sonuclari
+          path: results.md
+          if-no-files-found: ignore
+
+      - name: OYA_Setup.exe artifact olarak yukle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: OYA_Setup
+          path: installer/output/OYA_Setup.exe
+          if-no-files-found: warn
+ } | Select-Object -First 1
+          if (-not $lib) {
+            Write-Error "Paketlenmis uygulamada llama_cpp\\lib klasoru bulunamadi."
+            Get-ChildItem $root -Recurse | Select-Object -First 100 FullName
+            exit 1
+          }
+          $native = Get-ChildItem $lib.FullName -File -Recurse
+          if (-not $native) {
+            Write-Error "llama_cpp\\lib klasoru bos; yerel DLL'ler pakete alinmamis."
+            exit 1
+          }
+          Write-Host "llama_cpp lib bulundu: $($lib.FullName)"
+          $native | Select-Object Name, Length
+
       - name: PE basligi kontrolu - exe konsol penceresi acmiyor mu
         shell: pwsh
         run: python tests\check_no_console.py "installer\dist\OYA Core\OYA Core.exe"
