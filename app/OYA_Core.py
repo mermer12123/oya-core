@@ -592,7 +592,7 @@ class OYAWindow(QMainWindow):
             QComboBox QAbstractItemView { background: #171a22; selection-background-color: #7e2638; }
             QProgressBar { border: 0; background: #292e39; border-radius: 4px; height: 7px; text-align: center; }
             QProgressBar::chunk { background: #f0445d; border-radius: 4px; }
-        """))
+        """)
         icon_path = ASSET_DIR / "oya_icon.ico"
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
