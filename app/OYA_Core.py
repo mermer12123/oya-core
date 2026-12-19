@@ -349,6 +349,7 @@ class StudioAgentWorker(QThread):
                 '{"action":"get_script_source","payload":{"path":"game/ServerScriptService/Script"}} veya '
                 '{"action":"set_script_source","payload":{"path":"...","source":"...Lua..."}} veya '
                 '{"action":"create_script","payload":{"parent_path":"game/ServerScriptService","name":"...","class_name":"Script|LocalScript|ModuleScript","source":"...Lua..."}} veya '
+                '{"action":"create_instance","payload":{"parent_path":"game/StarterGui","name":"MainGui","class_name":"ScreenGui","properties":{"ResetOnSpawn":false}}} veya '
                 '{"action":"create_part","payload":{"parent_path":"game/Workspace","name":"...","position":[0,5,0],"size":[4,1,4],"anchored":true}} veya '
                 '{"action":"set_property","payload":{"path":"...","property":"Name|Anchored|CanCollide|Transparency|Reflectance|Material","value":"..."}} veya '
                 '{"action":"final","message":"Kullanıcıya Türkçe sonuç"}. '
@@ -360,7 +361,7 @@ class StudioAgentWorker(QThread):
             messages = [{"role": "system", "content": system},
                         {"role": "user", "content": self.prompt}]
             allowed = {"inspect_tree", "get_selection", "get_script_source",
-                       "set_script_source", "create_script", "create_part", "set_property"}
+                       "set_script_source", "create_script", "create_instance", "create_part", "set_property"}
             for step in range(8):
                 self.status.emit(f"OYA Studio'yu inceliyor/çalışıyor ({step + 1}/8)...")
                 result = llm.create_chat_completion(
