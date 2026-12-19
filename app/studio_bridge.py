@@ -83,6 +83,7 @@ class StudioBridge:
                     return self._send(400, {"ok": False, "error": str(exc)})
 
         self._server = ThreadingHTTPServer((self.host, self.port), Handler)
+        self.port = self._server.server_address[1]
         self._server.daemon_threads = True
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True, name="OYA-Studio-Bridge")
         self._thread.start()
