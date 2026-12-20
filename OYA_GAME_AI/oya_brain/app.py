@@ -71,3 +71,9 @@ class App:
         except Exception: pass
         self.root.after(2500,self._refresh)
 
+
+
+def main():
+    root = tk.Tk()
+    App(root)
+    root.mainloop()
