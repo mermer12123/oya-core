@@ -1,12 +1,18 @@
-"""Autonomous bounded game controller using OYA's own Q-learning policy."""
+"""Autonomous bounded game controller using ordinary keyboard input."""
 import base64, io, threading, time
 from PIL import Image
 import pyautogui
 from .learning import QLearningBrain, encode_screen
 from .screen import capture_desktop_png
 
-KEYS = {"w": "w", "a": "a", "s": "s", "d": "d", "space": "space", "wait": None}
-ACTION_MS = 260
+# Combinations let the agent explore diagonals as well as individual directions.
+KEYS = {
+    "w": ("w",), "a": ("a",), "s": ("s",), "d": ("d",),
+    "wa": ("w", "a"), "wd": ("w", "d"),
+    "sa": ("s", "a"), "sd": ("s", "d"),
+    "space": ("space",), "wait": (),
+}
+ACTION_MS = 360
 
 class GameAgent:
     def __init__(self, on_status=None, on_observation=None, on_learning=None):
@@ -31,13 +37,17 @@ class GameAgent:
 
     def stop(self):
         self._stop.set()
+        self._release_all()
+        self.on_status("Durduruluyor…")
+
+    @staticmethod
+    def _release_all():
         try:
             pyautogui.mouseUp()
             for key in ("w", "a", "s", "d", "space"):
                 pyautogui.keyUp(key)
         except Exception:
             pass
-        self.on_status("Durduruluyor…")
 
     @staticmethod
     def _state(encoded):
@@ -45,29 +55,51 @@ class GameAgent:
         with Image.open(io.BytesIO(raw)) as image:
             return encode_screen(image)
 
+    @staticmethod
+    def _focus_game(hwnd):
+        if not hwnd:
+            return False
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(hwnd)
+            time.sleep(0.65)
+            return user32.GetForegroundWindow() == hwnd
+        except Exception:
+            return False
+
+    def _perform(self, action):
+        keys = KEYS[action]
+        if not keys:
+            self._stop.wait(0.10)
+            return
+        pressed = []
+        try:
+            for key in keys:
+                pyautogui.keyDown(key)
+                pressed.append(key)
+            self._stop.wait(ACTION_MS / 1000)
+        finally:
+            for key in reversed(pressed):
+                try:
+                    pyautogui.keyUp(key)
+                except Exception:
+                    pass
+
     def _loop(self, game):
         pyautogui.FAILSAFE = True
-        pyautogui.PAUSE = 0.04
+        pyautogui.PAUSE = 0.03
         try:
-            try:
-                import ctypes
-                hwnd = int(game.get("hwnd", 0))
-                if hwnd:
-                    ctypes.windll.user32.SetForegroundWindow(hwnd)
-                    time.sleep(0.5)
-            except Exception:
-                pass
-            self.on_status("OYA OYNUYOR — otomatik öğrenme aktif")
+            hwnd = int(game.get("hwnd", 0))
+            if hwnd and not self._focus_game(hwnd):
+                self.on_status("Oyun penceresi öne getirilemedi; Roblox penceresine tıkla ve yeniden başlat.")
+                return
+            self.on_status("OYA OYNUYOR — WASD, çapraz hareket ve zıplama aktif")
             while not self._stop.is_set():
                 state = self._state(capture_desktop_png())
                 action = self.brain.choose_action(state)
-                key = KEYS[action]
-                if key:
-                    pyautogui.keyDown(key)
-                    self._stop.wait(ACTION_MS / 1000)
-                    pyautogui.keyUp(key)
-                else:
-                    self._stop.wait(0.12)
+                self._perform(action)
                 if self._stop.is_set():
                     break
                 next_state = self._state(capture_desktop_png())
@@ -75,7 +107,7 @@ class GameAgent:
                 self.brain.save()
                 summary = self.brain.summary()
                 self.on_observation(
-                    f"OYA GAME AI — KENDİ KENDİNE ÖĞRENİYOR\n"
+                    f"OYA GAME AI — GERÇEK GİRDİYLE OYNUYOR\n"
                     f"Oyun profili: {self.brain.game_name}\n"
                     f"Seçilen hareket: {action.upper()}\n"
                     f"Otomatik keşif ödülü: {reward:+.3f}\n"
@@ -87,15 +119,12 @@ class GameAgent:
                     f"Otomatik öğrenme: {summary['auto_updates']}  |  "
                     f"Keşif: %{summary['exploration'] * 100:.0f}"
                 )
+        except pyautogui.FailSafeException:
+            self.on_status("GÜVENLİ DURDURMA: Fare ekran köşesine götürüldü.")
         except Exception as exc:
             self.on_status("DURDU: " + str(exc))
         finally:
-            try:
-                pyautogui.mouseUp()
-                for key in ("w", "a", "s", "d", "space"):
-                    pyautogui.keyUp(key)
-                if self.brain:
-                    self.brain.save()
-            except Exception:
-                pass
+            self._release_all()
+            if self.brain:
+                self.brain.save()
             self.on_status("DURDURULDU")
