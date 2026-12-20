@@ -127,6 +127,7 @@ class GameAgent:
             preferred_action = None
             preferred_uses = 0
             game_context = ""
+            recent_actions = []
             while not self._stop.is_set():
                 if vision_available and step % 6 == 0:
                     try:
@@ -137,7 +138,7 @@ class GameAgent:
                             "; Sahne: " + analysis["scene"]
                         )
                         preferred_action = analysis["action"]
-                        preferred_uses = 2
+                        preferred_uses = 3
                         self.on_observation(
                             "OYA GAME AI — GÖRSEL OYUN ANALİZİ\n"
                             f"Oyun türü: {analysis['game_type']}\n"
@@ -152,13 +153,17 @@ class GameAgent:
 
                 state = self._state(capture_window_png(self._hwnd))
                 action = self.brain.choose_action(
-                    state, preferred=preferred_action if preferred_uses > 0 else None
+                    state,
+                    preferred=preferred_action if preferred_uses > 0 else None,
+                    avoid=recent_actions[-1:],
                 )
                 if preferred_uses > 0:
                     preferred_uses -= 1
                 if preferred_uses == 0:
                     preferred_action = None
 
+                recent_actions.append(action)
+                recent_actions = recent_actions[-4:]
                 self._perform(action)
                 if self._stop.is_set():
                     break
