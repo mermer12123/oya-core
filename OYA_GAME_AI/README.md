@@ -1,18 +1,23 @@
-# OYA BRAIN BloxStrike 1.2
+# OYA BRAIN BloxStrike 1.3 — Living NPC prototype
 
-OYA BRAIN 1.0 is a local game-exploration prototype built without Moondream, Qwen, Ollama, hosted APIs, or pretrained AI models.
+OYA BRAIN is a local, BloxStrike-only game exploration agent. Its "personality" and mood are simulations, not consciousness or feelings.
 
-## Original components
-- Vision: custom spatial grayscale, coarse RGB histogram, and edge-feature extraction.
-- Decision: an original tabular action-value policy chooses ordinary WASD, diagonal, jump, and wait inputs.
-- Learning: a local exploration reward and Q-learning update are computed on-device.
-- Memory: per-game JSON experience is saved under %LOCALAPPDATA%/OYA BRAIN/memory and restored next session.
-- Control: normal keyboard events are sent to the selected visible game window. No game injection, hidden game-state access, exploit API, or anti-cheat bypass is used.
+## What changed in 1.3
+- Curiosity bonus favours visual states the agent has not encountered often.
+- Action memory tracks which ordinary movement choices it has tried in each visual state.
+- Repeated behaviour is discouraged and exploration choices vary over time.
+- A simulated mood label (curious, excited, impatient, calm) reflects recent learning rewards.
+- Per-BloxStrike Q-values, visual-state visits, action visits, personality traits and recent experiences persist between sessions.
 
-## BloxStrike profile\nThis build selects the BloxStrike FPS profile even when the Roblox window title is generic. It explores with normal WASD/diagonal/jump inputs and small camera-look movements. The learner stores per-BloxStrike state/action values locally. It does not yet read score, opponents, hits, rounds, or victory reliably.\n\n## Honest current limitation
-This first version learns correlations between visual changes and its own actions. It does not yet understand natural-language objectives, identify all objects, know whether it won, or learn a complete game strategy. A large screen change is not proof of progress. Those abilities require additional original perception and feedback systems, built and tested incrementally.
+## How it works
+- Vision: custom spatial grayscale, coarse RGB histogram and edge-feature extraction.
+- Decision: a tabular action-value policy chooses ordinary WASD, diagonal movement, jump, small camera-look movements and wait.
+- Learning: local exploration reward and Q-learning update run on-device.
+- Memory: JSON experience is saved under %LOCALAPPDATA%/OYA BRAIN/memory and restored next session.
+- Control: normal keyboard/mouse input is sent to the selected visible game window. No game injection, hidden game-state access, exploit API or anti-cheat bypass is used.
 
-Windows screenshot/input interfaces and common Python GUI/image libraries are infrastructure; OYA's perception features, decision policy, reward logic, and memory format are authored for this project. Dependency-free is not claimed.
+## Honest limitations
+It currently learns correlations between visual changes and its own actions. It does not understand natural-language objectives, identify every object, read score/opponents/hits/rounds or reliably know whether it won. Screen movement is not proof of success. The mood and personality labels are behavioural simulations, not a real soul or consciousness.
 
 ## Build
-GitHub Actions builds the Windows installer after the branch is pushed. Runtime dependencies are listed in requirements.txt.
+GitHub Actions runs unit tests and builds the Windows installer. Runtime dependencies are listed in requirements.txt.
