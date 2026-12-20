@@ -9,6 +9,8 @@ from oya_game_ai.screen import capture_window_png
 
 KEYS={"w":("w",),"a":("a",),"s":("s",),"d":("d",),"wa":("w","a"),"wd":("w","d"),
       "sa":("s","a"),"sd":("s","d"),"space":("space",),"wait":()}
+OPPOSITES={"a":{"d","wd","sd"},"d":{"a","wa","sa"},
+           "wa":{"d","wd"},"wd":{"a","wa"},"sa":{"d","sd"},"sd":{"a","sa"}}
 
 class Player:
     def __init__(self,status=None,observation=None,learning=None,genre_callback=None):
@@ -47,37 +49,45 @@ class Player:
         with Image.open(io.BytesIO(raw)) as image: return inspect_frame(image.copy())
     def _act(self,action):
         keys=KEYS[action]
-        if not keys: self.stop_event.wait(.18); return
+        if not keys: self.stop_event.wait(.22); return
         pressed=[]
         try:
             for key in keys: pydirectinput.keyDown(key); pressed.append(key)
-            self.stop_event.wait(.35)
+            self.stop_event.wait(.42 if action=="space" else .50)
         finally:
             for key in reversed(pressed):
                 try: pydirectinput.keyUp(key)
                 except Exception: pass
     def _run(self):
-        pydirectinput.PAUSE=.02; previous_action=None
+        pydirectinput.PAUSE=.02; previous_action=None; recent_actions=[]
         try:
             if not self._focus(): raise RuntimeError("Oyun penceresi odaklanamadı. Oyunu öne alıp tekrar başlat.")
             first=self._frame()
             self.genre,self.confidence,self.genre_reason=classify_game(self.game_title,first)
             self.genre_callback(f"{GENRES[self.genre]}  |  Güven: %{self.confidence*100:.0f}")
             allowed=STRATEGIES[self.genre]
-            self.status("OYA BRAIN 1.1 çalışıyor — oyun türü tahmini ve türe özel hareket")
+            self.status("OYA BRAIN 1.2 çalışıyor — benzer görsel durumları hatırlama")
             while not self.stop_event.is_set():
-                current=self._frame(); action=self.brain.choose(current["state"],allowed)
+                current=self._frame()
+                avoid=set()
+                if previous_action in OPPOSITES: avoid.update(OPPOSITES[previous_action])
+                if previous_action=="space": avoid.add("space")
+                if len(recent_actions)>=2 and recent_actions[-1]==recent_actions[-2]:
+                    avoid.add(recent_actions[-1])
+                action=self.brain.choose(current["state"],allowed,avoid)
                 self._act(action)
                 if self.stop_event.is_set(): break
                 after=self._frame(); change=visual_change(current,after)
                 reward=self.brain.learn(after["state"],change,action==previous_action,allowed)
                 self.brain.save(); previous_action=action
+                recent_actions.append(action)
+                if len(recent_actions)>3: recent_actions.pop(0)
                 self.observation(
                     f"ALGILANAN OYUN TÜRÜ: {GENRES[self.genre]} (%{self.confidence*100:.0f})\n"
                     f"TÜR TAHMİNİ: {self.genre_reason}\nGÖRSEL DURUM: {after['state']}\n"
                     f"HAREKET: {action.upper()}\nEKRAN DEĞİŞİMİ: %{change*100:.1f}\n"
                     f"ÖĞRENME ÖDÜLÜ: {reward:+.3f}\n"
-                    "Not: Tür tahmini başlık ve basit görsel ipuçlarıyla yapılır; oyun hedefi/başarı henüz anlaşılmaz.")
+                    "Not: Benzer ekranları hatırlar; ekran değişimini başarı saymaz. Oyun hedefini henüz kendiliğinden anlayamaz.")
                 self.learning(f"Adım: {self.brain.steps}  |  Güncelleme: {self.brain.updates}  |  "
                               f"Keşif: %{self.brain.epsilon*100:.0f}  |  Durum: {len(self.brain.q)}")
                 self.status("OYA BRAIN aktif — F8 veya DURDUR ile durdur")
