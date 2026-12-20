@@ -3,7 +3,10 @@ from tkinter import messagebox
 import threading
 import psutil
 from .detector import find_game_windows
-from .vision import model_status, ollama_installed, install_models, analyze_current_screen
+from .vision import capture_desktop_png
+from .learning import encode_screen
+from PIL import Image
+import base64, io
 from .agent import GameAgent
 
 BG = "#0b0d10"
@@ -26,7 +29,7 @@ class OYAGameAI:
         self.active = False
         self.games_found = []
         self.busy = False
-        self.agent = GameAgent(on_status=lambda s: self.root.after(0, lambda: self.message.config(text=s)), on_observation=lambda s: self.root.after(0, lambda: self.set_analysis(s)))
+        self.agent = GameAgent(on_status=lambda s: self.root.after(0, lambda: self.message.config(text=s)), on_observation=lambda s: self.root.after(0, lambda: self.set_analysis(s)), on_learning=lambda s: self.root.after(0, lambda: self.learning_status.config(text=s)))
         self.hotkey_listener = None
         self._build()
         self._start_hotkey()
@@ -39,8 +42,8 @@ class OYAGameAI:
         names = tk.Frame(header, bg=BG)
         names.pack(side="left")
         tk.Label(names, text="OYA GAME AI", fg=TEXT, bg=BG, font=("Segoe UI", 23, "bold")).pack(anchor="w")
-        tk.Label(names, text="LOCAL VISION + PLANNING", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(header, text="VERSION 0.7.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
+        tk.Label(names, text="FROM-SCRATCH Q-LEARNING BRAIN", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        tk.Label(header, text="VERSION 0.8.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
 
         panel = tk.Frame(self.root, bg=PANEL, highlightbackground="#303943", highlightthickness=1)
         panel.pack(fill="both", expand=True, padx=24, pady=5)
@@ -71,10 +74,11 @@ class OYAGameAI:
         self.games.pack(fill="x", padx=14, pady=(0, 8))
         actions = tk.Frame(left, bg="#101419")
         actions.pack(fill="x", padx=14, pady=(0, 8))
-        self.install_btn = tk.Button(actions, text="EKSİK MODELLERİ KUR", command=self.install_clicked,
-            bg="#303943", fg=TEXT, relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
-        self.install_btn.pack(side="left")
-        self.analyze_btn = tk.Button(actions, text="EKRANI ANALİZ ET", command=self.analyze_clicked,
+        self.good_btn = tk.Button(actions, text="İYİ HAMLE", command=lambda: self.feedback_clicked("good"), bg="#237a4b", fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"), state="disabled")
+        self.good_btn.pack(side="left")
+        self.bad_btn = tk.Button(actions, text="KÖTÜ HAMLE", command=lambda: self.feedback_clicked("bad"), bg="#8e2830", fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"), state="disabled")
+        self.bad_btn.pack(side="left", padx=8)
+        self.analyze_btn = tk.Button(actions, text="EKRAN DURUMUNU ÖLÇ", command=self.analyze_clicked,
             bg=RED, fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
         self.analyze_btn.pack(side="left", padx=8)
         self.play_btn = tk.Button(actions, text="OYUNU OYNAT", command=self.play_clicked, bg="#a51f29", fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
@@ -85,7 +89,7 @@ class OYAGameAI:
         self.analysis = tk.Text(left, height=8, wrap="word", bg="#090c10", fg=TEXT, insertbackground=TEXT,
             relief="flat", bd=0, font=("Segoe UI", 9), padx=10, pady=9)
         self.analysis.pack(fill="both", expand=True, padx=14, pady=(0, 10))
-        self.analysis.insert("1.0", "Moondream ekranı gözlemler; Qwen 3.5 4B bu gözleme göre plan önerir. Modeller sırayla çalışır.")
+        self.analysis.insert("1.0", "OYA BRAIN: ekranı hafif bir görsel durum imzasına dönüştürür, Q-learning ile hareket değerlerini öğrenir. İyi/kötü hamle geri bildirimi öğrenmeyi yönlendirir.")
         self.analysis.config(state="disabled")
         self.message = tk.Label(left, text="İzleme kapalı.", fg=MUTED, bg="#101419", justify="left", anchor="w", font=("Segoe UI", 8))
         self.message.pack(fill="x", padx=14, pady=(0, 12))
@@ -93,17 +97,14 @@ class OYAGameAI:
         tk.Label(right, text="SİSTEM KAYNAKLARI", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(15, 12))
         self.cpu = self.metric(right, "CPU")
         self.ram = self.metric(right, "RAM")
-        tk.Label(right, text="MODEL DURUMU", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(18, 7))
-        self.vision_status = tk.Label(right, text="Moondream: kontrol ediliyor…", fg=ORANGE, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8))
-        self.vision_status.pack(anchor="w", padx=14, pady=2)
-        self.planner_status = tk.Label(right, text="Qwen 3.5 4B: kontrol ediliyor…", fg=ORANGE, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8))
-        self.planner_status.pack(anchor="w", padx=14, pady=2)
-        tk.Label(right, text="BELLEK OPTİMİZASYONU", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(18, 7))
-        tk.Label(right, text="Modeller sırayla yüklenir ve her aşamadan sonra bellekten çıkarılır. Görüntü 800×450 boyutuna küçültülür. Oyun kontrolü sınırlı tuşlarla çalışır. Acil durdurma: F8.",
+        tk.Label(right, text="OYA BRAIN", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(18, 7))
+        self.learning_status = tk.Label(right, text="Öğrenme verisi oyun başlayınca oluşacak.", fg=GREEN, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8))
+        self.learning_status.pack(anchor="w", padx=14, pady=2)
+        tk.Label(right, text="ÖĞRENME YÖNTEMİ", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(18, 7))
+        tk.Label(right, text="Q-learning: deneme, sonuç geri bildirimi ve kalıcı oyun başına hafıza. İYİ/KÖTÜ HAMLE düğmeleriyle her hareketin sonucunu öğret. F8 acil durdurma.",
             fg=MUTED, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8)).pack(anchor="w", padx=14)
         tk.Label(self.root, text="OYA GAME AI  •  BAĞIMSIZ WINDOWS UYGULAMASI",
             fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(pady=(6, 12))
-        self.check_model_status()
 
     def metric(self, parent, label):
         frame = tk.Frame(parent, bg="#101419")
@@ -119,64 +120,22 @@ class OYAGameAI:
         self.analysis.insert("1.0", value)
         self.analysis.config(state="disabled")
 
-    def check_model_status(self):
-        def worker():
-            vision, planner = model_status()
-            installed = ollama_installed()
-            def finish():
-                self.vision_status.config(
-                    text="Moondream: hazır" if vision else "Moondream: kurulu değil",
-                    fg=GREEN if vision else ORANGE)
-                self.planner_status.config(
-                    text="Qwen 3.5 4B: hazır" if planner else "Qwen 3.5 4B: kurulu değil",
-                    fg=GREEN if planner else ORANGE)
-                if not installed:
-                    self.message.config(text="Ollama bulunamadı. İki yerel modeli kullanmak için Ollama gerekli.")
-            self.root.after(0, finish)
-        threading.Thread(target=worker, daemon=True).start()
-
-    def install_clicked(self):
-        if self.busy:
-            return
-        if not ollama_installed():
-            messagebox.showinfo("Ollama gerekli", "Ollama kurulu değil veya PATH üzerinde bulunamadı.")
-            return
-        self.busy = True
-        self.install_btn.config(state="disabled")
-        self.set_analysis("Kurulu modeller korunur. Yalnızca eksik olan model indirilir; mevcut Ollama kurulumu kullanılır.")
-        self.message.config(text="Modeller indiriliyor…")
-        def worker():
-            try:
-                install_models()
-                result = "Moondream ve Qwen 3.5 4B başarıyla kuruldu."
-                color = GREEN
-            except Exception as exc:
-                result = str(exc)
-                color = ORANGE
-            def finish():
-                self.busy = False
-                self.install_btn.config(state="normal")
-                self.set_analysis(result)
-                self.message.config(text=result)
-                self.check_model_status()
-            self.root.after(0, finish)
-        threading.Thread(target=worker, daemon=True).start()
-
     def analyze_clicked(self):
         if self.busy:
             return
-        vision, planner = model_status()
-        if not (vision and planner):
-            messagebox.showinfo("Modeller gerekli", "Eksik modeller varsa EKSİK MODELLERİ KUR düğmesine bas.")
-            return
         self.busy = True
         self.analyze_btn.config(state="disabled")
-        self.set_analysis("Önce Moondream ekranı inceliyor, ardından Qwen 3.5 4B plan hazırlıyor…")
+        self.set_analysis("Ekran görüntüsü yerel algoritmayla ölçülüyor…")
         self.root.iconify()
         def worker():
             try:
-                game = self.games_found[0]["game"] if self.games_found else "açık ekran"
-                result = analyze_current_screen(game)
+                encoded = capture_desktop_png()
+                with Image.open(io.BytesIO(base64.b64decode(encoded))) as image:
+                    signature = encode_screen(image)
+                result = ("OYA VISION — GÖRSEL DURUM İMZASI\\n"
+                          f"Durum: {signature}\\n"
+                          "Bu imza ekranın benzer durumlarını ayırt etmek için kullanılır; "
+                          "tek başına oyunun hedefini/metnini anlamaz.")
                 color = GREEN
             except Exception as exc:
                 result = str(exc)
@@ -186,12 +145,15 @@ class OYAGameAI:
                 self.busy = False
                 self.analyze_btn.config(state="normal")
                 self.set_analysis(result)
-                if color == ORANGE:
-                    self.message.config(text="Analiz sorunu: " + result)
-                    self.dot.config(fg=ORANGE)
-                    self.status.config(text="SORUN", fg=ORANGE)
+                self.message.config(text="Ekran ölçümü tamamlandı." if color == GREEN else "Ölçüm sorunu: " + result)
             self.root.after(0, finish)
         threading.Thread(target=worker, daemon=True).start()
+
+    def feedback_clicked(self, outcome):
+        if self.agent.give_feedback(outcome):
+            self.message.config(text="Geri bildirim kaydedildi; OYA BRAIN bu sonucu öğreniyor.")
+        else:
+            self.message.config(text="Önce OYA BRAIN'i başlat.")
 
     def _start_hotkey(self):
         try:
@@ -214,8 +176,10 @@ class OYAGameAI:
             self.agent.start(self.games_found[0])
             self.play_btn.config(state="disabled")
             self.stop_btn.config(state="normal")
+            self.good_btn.config(state="normal")
+            self.bad_btn.config(state="normal")
             self.dot.config(fg=GREEN)
-            self.status.config(text="OYUN KONTROLÜ AKTİF", fg=GREEN)
+            self.status.config(text="OYA BRAIN AKTİF", fg=GREEN)
         except Exception as exc:
             messagebox.showerror("Başlatılamadı", str(exc))
 
@@ -223,6 +187,8 @@ class OYAGameAI:
         self.agent.stop()
         self.play_btn.config(state="normal")
         self.stop_btn.config(state="disabled")
+        self.good_btn.config(state="disabled")
+        self.bad_btn.config(state="disabled")
         self.dot.config(fg=GREY)
         self.status.config(text="DURDURULDU", fg=MUTED)
 
