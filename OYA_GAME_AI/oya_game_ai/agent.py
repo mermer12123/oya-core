@@ -61,7 +61,14 @@ class GameAgent:
         if not hwnd:
             return False
         try:
-            user32 = __import__("ctypes").windll.user32
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+            user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+            user32.ShowWindow.restype = wintypes.BOOL
+            user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+            user32.SetForegroundWindow.restype = wintypes.BOOL
+            user32.GetForegroundWindow.restype = wintypes.HWND
             user32.ShowWindow(hwnd, 9)
             user32.SetForegroundWindow(hwnd)
             time.sleep(0.45)
@@ -71,7 +78,10 @@ class GameAgent:
 
     def _perform(self, action):
         import ctypes
-        if self._hwnd and ctypes.windll.user32.GetForegroundWindow() != self._hwnd:
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        if self._hwnd and user32.GetForegroundWindow() != self._hwnd:
             if not self._focus_game(self._hwnd):
                 raise RuntimeError("Roblox penceresi odakta değil. Roblox'u öne alıp OYA'yı yeniden başlat.")
         keys = KEYS[action]
