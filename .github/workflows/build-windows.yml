@@ -3,7 +3,7 @@ name: OYA Core 2.0 - Windows build & test
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, oya-prime-foundation]
   pull_request:
     branches: [main]
 
