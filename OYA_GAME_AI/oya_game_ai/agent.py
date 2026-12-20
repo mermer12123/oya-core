@@ -114,35 +114,44 @@ class GameAgent:
             if self._stop.is_set():
                 return
 
-            self.on_status("OYA görsel zekâsı hazırlanıyor…")
-            # Never pretend visual AI is controlling the game when a model is unavailable.
-            ensure_vision_ready(progress=lambda message: self.on_status(message))
-            self.on_status("OYA BRAIN AKTİF — görsel analiz zorunlu modda")
+            vision_available = False
+            try:
+                self.on_status("OYA görsel zekâsı hazırlanıyor…")
+                ensure_vision_ready(progress=lambda message: self.on_status(message))
+                vision_available = True
+                self.on_status("OYA BRAIN AKTİF — Moondream + Qwen görsel planlama açık")
+            except Exception as vision_error:
+                # Keep the basic learning controller usable if local AI models are unavailable.
+                self.on_status("Görsel modeller hazır değil; temel Q-learning hareket modu: " + str(vision_error)[:180])
             step = 0
             preferred_action = None
             preferred_uses = 0
             game_context = ""
             recent_actions = []
             while not self._stop.is_set():
-                if step % 6 == 0:
+                if vision_available and step % 6 == 0:
                     try:
                         analysis = analyze_game_window(self._hwnd, game_context)
                     except Exception as vision_error:
-                        raise RuntimeError("GÖRSEL YAPAY ZEKÂ ANALİZİ BAŞARISIZ — rastgele hareketle devam edilmedi: " + str(vision_error)[:220]) from vision_error
-                    game_context = (
+                        vision_available = False
+                        preferred_action = None
+                        preferred_uses = 0
+                        self.on_status("Görsel analiz başarısız; temel Q-learning hareketiyle devam: " + str(vision_error)[:180])
+                    else:
+                        game_context = (
                         "Tür: " + analysis["game_type"] +
                         "; Amaç: " + analysis["objective"] +
                         "; Sahne: " + analysis["scene"]
                     )
                     preferred_action = analysis["action"]
                     preferred_uses = 3
-                    self.on_observation(
-                        "OYA GAME AI — GÖRSEL OYUN ANALİZİ\n"
-                        f"Oyun türü: {analysis['game_type']}\n"
-                        f"Tahmini amaç: {analysis['objective']}\n"
-                        f"Görülen sahne: {analysis['scene']}\n"
-                        f"Güven: %{analysis['confidence'] * 100:.0f}\n"
-                        f"AI önerisi: {preferred_action.upper()}"
+                        self.on_observation(
+                            "OYA GAME AI — GÖRSEL OYUN ANALİZİ\n"
+                            f"Oyun türü: {analysis['game_type']}\n"
+                            f"Tahmini amaç: {analysis['objective']}\n"
+                            f"Görülen sahne: {analysis['scene']}\n"
+                            f"Güven: %{analysis['confidence'] * 100:.0f}\n"
+                            f"AI önerisi: {preferred_action.upper()}"
                     )
 
                 state = self._state(capture_window_png(self._hwnd))
