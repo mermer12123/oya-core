@@ -127,7 +127,8 @@ class OYAGameAI:
             messagebox.showinfo("Model gerekli", "Önce GÖRSEL MODELİ KUR düğmesine bas.")
             return
         self.busy = True; self.analyze_btn.config(state="disabled")
-        self.set_analysis("Ekran analiz ediliyor… Oyun görünür durumda olsun.")
+        self.set_analysis("Ekran analiz ediliyor… OYA GAME AI geçici olarak küçültülüyor.")
+        self.root.iconify()
         def worker():
             try:
                 game = self.games_found[0]["game"] if self.games_found else "açık ekran"
@@ -136,6 +137,7 @@ class OYAGameAI:
             except Exception as exc:
                 result = str(exc); color = ORANGE
             def finish():
+                self.root.deiconify()
                 self.busy = False; self.analyze_btn.config(state="normal")
                 self.set_analysis(result)
                 if color == ORANGE:
