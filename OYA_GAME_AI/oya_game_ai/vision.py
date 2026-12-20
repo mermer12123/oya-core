@@ -179,44 +179,64 @@ def _ensure_ollama_server():
 
 
 def ensure_vision_ready(progress=None):
-    """Ensure the compact vision model is present without downloading a second planner."""
+    """Ensure both local models needed for observation and action planning are present."""
     _ensure_ollama_server()
     names = installed_models()
-    if _has_model(names, VISION_MODEL):
+    missing = [model for model in (VISION_MODEL, PLANNER_MODEL)
+               if not _has_model(names, model)]
+    if not missing:
         return True
     exe = _ollama_executable()
     if not exe:
-        raise RuntimeError("Moondream görsel modeli indirilemiyor: Ollama bulunamadı.")
-    if progress:
-        progress("Moondream görsel modeli indiriliyor (ilk kullanım)…")
+        raise RuntimeError("Gerekli yerel modeller eksik ancak Ollama komutu bulunamadı.")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    proc = subprocess.run([exe, "pull", VISION_MODEL], capture_output=True, text=True,
-                          timeout=2400, creationflags=flags)
-    if proc.returncode:
-        raise RuntimeError("Moondream indirilemedi: " + (proc.stderr or proc.stdout or "Bilinmeyen hata")[-700:])
+    for model in missing:
+        if progress:
+            progress(model + " modeli hazırlanıyor…")
+        proc = subprocess.run([exe, "pull", model], capture_output=True, text=True,
+                              timeout=2400, creationflags=flags)
+        if proc.returncode:
+            raise RuntimeError(model + " indirilemedi: " +
+                               (proc.stderr or proc.stdout or "Bilinmeyen hata")[-700:])
     return True
 
 
 def analyze_game_window(hwnd, previous_context=""):
-    """Classify the visible Roblox game and choose one ordinary keyboard action."""
+    """Moondream describes pixels; Qwen turns that description into a grounded action."""
     from .screen import capture_window_png
     ensure_vision_ready()
     encoded = capture_window_png(hwnd)
-    prompt = (
-        "You are observing a live Roblox game screenshot. Identify only what is visibly supported. "
-        "Classify the game genre (obby/platformer, simulator, tycoon, roleplay, racing, survival, "
-        "shooter, puzzle, lobby/menu, or unknown). State the likely immediate objective and a short "
-        "description of the visible scene. Then choose exactly one next ordinary keyboard action from "
-        "this list: w, a, s, d, wa, wd, sa, sd, space, wait. "
-        "Do not invent unseen goals. If loading, in a menu, or uncertain, choose wait. "
-        "No mouse actions, clicks, typing, exploits, or game modifications. "
-        "Return only a JSON object with keys game_type, objective, scene, action, confidence. "
-        "confidence must be a number from 0 to 1. "
-        + ("Previous context: " + previous_context[:350] if previous_context else "")
+
+    # Stage 1: visual perception only. Do not ask the small vision model to plan controls.
+    observation = _generate(
+        VISION_MODEL,
+        "Describe this Roblox game screenshot in Turkish using 3-5 short factual sentences. "
+        "Identify visible game genre if recognizable, player position or situation, visible "
+        "objective/obstacles, and important UI indicators. Separate what is visible from "
+        "uncertainty. Do not choose keyboard actions. Do not invent details.",
+        image=encoded,
+        options={"temperature": 0.0, "num_ctx": 2048, "num_predict": 150},
+    )
+    observation = _clean_observation(observation)
+
+    # Stage 2: a text planner selects a single next step from the visual description.
+    plan_prompt = (
+        "Sen Roblox oyunlarında kontrollü şekilde deneyim kazanan bir oyun ajanısın. "
+        "Aşağıdaki ekran gözlemini ve önceki bağlamı kullanarak yalnızca bir sonraki küçük "
+        "hareketi seç. Görüntüde olmayan hedefleri varsayma. Platform/obby ise görünen yol "
+        "ve engellere göre ilerle; yarış ise pist yönünü izle; keşif/survival ise açık ve "
+        "güvenli görünen alana ilerle; menü/yükleme veya belirsizlik varsa wait seç. "
+        "Aynı yönü sebepsiz tekrar etme; ilerleme belirsizse farklı bir yönü kısa dene. "
+        "İzin verilen action değerleri: w, a, s, d, wa, wd, sa, sd, space, wait. "
+        "Yalnızca JSON döndür: game_type, objective, scene, action, confidence. "
+        "confidence 0 ile 1 arasında sayı olmalı. Türkçe yaz.\n"
+        "Önceki bağlam: " + (previous_context[:500] or "Henüz yok") +
+        "\nGörsel gözlem: " + observation
     )
     raw = _generate(
-        VISION_MODEL, prompt, image=encoded,
-        options={"temperature": 0.1, "num_ctx": 2048, "num_predict": 150},
+        PLANNER_MODEL, plan_prompt,
+        options={"temperature": 0.15, "num_ctx": 2048, "num_predict": 180,
+                 "num_thread": 4},
         output_format="json",
     )
     try:
@@ -224,8 +244,9 @@ def analyze_game_window(hwnd, previous_context=""):
     except Exception:
         match = re.search(r"\{.*\}", raw, flags=re.S)
         if not match:
-            raise RuntimeError("Görsel model oyun analizini yapılandırılmış biçimde döndüremedi.")
+            raise RuntimeError("Qwen oyun hareket planını JSON olarak döndüremedi.")
         data = json.loads(match.group(0))
+
     allowed = {"w", "a", "s", "d", "wa", "wd", "sa", "sd", "space", "wait"}
     action = str(data.get("action", "wait")).strip().lower()
     if action not in allowed:
@@ -236,8 +257,8 @@ def analyze_game_window(hwnd, previous_context=""):
         confidence = 0.0
     return {
         "game_type": str(data.get("game_type", "Bilinmiyor"))[:80],
-        "objective": str(data.get("objective", "Amaç henüz belirlenemedi"))[:220],
-        "scene": str(data.get("scene", "Sahne analiz edildi"))[:260],
+        "objective": str(data.get("objective", observation))[:220],
+        "scene": str(data.get("scene", observation))[:260],
         "action": action,
         "confidence": confidence,
     }
