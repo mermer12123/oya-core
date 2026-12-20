@@ -1,48 +1,30 @@
-"""Conservative closed-loop gameplay controller with strict JSON actions."""
-import json
-import re
+"""Autonomous bounded controller powered by OYA's own Q-learning policy."""
+import base64
+import io
 import threading
 import time
 
-from .vision import capture_desktop_png, _generate, _clean_observation, VISION_MODEL, PLANNER_MODEL, model_status
+from PIL import Image
+import pyautogui
 
-ALLOWED_KEYS = {"w", "a", "s", "d", "space", "shift", "ctrl", "e", "q", "r", "f"}
-MAX_ACTION_MS = 500
+from .learning import QLearningBrain, encode_screen
+from .vision import capture_desktop_png
 
-def _parse_action(raw):
-    """Accept only a single flat JSON action. Never execute model-provided code."""
-    try:
-        obj = json.loads(raw.strip())
-    except (ValueError, TypeError):
-        match = re.search(r"\{[^{}]*\}", raw, re.S)
-        if not match:
-            return {"action": "wait"}
-        try:
-            obj = json.loads(match.group(0))
-        except (ValueError, TypeError):
-            return {"action": "wait"}
-    if not isinstance(obj, dict):
-        return {"action": "wait"}
-    action = obj.get("action")
-    if action == "press":
-        key = str(obj.get("key", "")).lower()
-        if key not in ALLOWED_KEYS:
-            return {"action": "wait"}
-        try:
-            duration = max(80, min(MAX_ACTION_MS, int(obj.get("duration_ms", 180))))
-        except (TypeError, ValueError):
-            duration = 180
-        return {"action": "press", "key": key, "duration_ms": duration}
-    if action == "click" and obj.get("button") in ("left", "right"):
-        return {"action": "click", "button": obj["button"]}
-    return {"action": "wait"}
+KEYS = {"w": "w", "a": "a", "s": "s", "d": "d", "space": "space", "wait": None}
+ACTION_MS = 180
+
 
 class GameAgent:
-    def __init__(self, on_status=None, on_observation=None):
+    def __init__(self, on_status=None, on_observation=None, on_learning=None):
         self.on_status = on_status or (lambda _s: None)
         self.on_observation = on_observation or (lambda _s: None)
+        self.on_learning = on_learning or (lambda _s: None)
         self._stop = threading.Event()
+        self._feedback_event = threading.Event()
+        self._feedback = None
         self._thread = None
+        self.brain = None
+        self._latest_state = None
 
     @property
     def running(self):
@@ -51,30 +33,41 @@ class GameAgent:
     def start(self, game):
         if self.running:
             return
-        vision, planner = model_status()
-        if not (vision and planner):
-            raise RuntimeError("Önce Moondream ve Qwen 3.5 4B modellerini kur.")
+        game_name = str(game.get("game") or "Roblox")
+        self.brain = QLearningBrain(game_name)
         self._stop.clear()
+        self._feedback_event.clear()
         self._thread = threading.Thread(target=self._loop, args=(game,), daemon=True)
         self._thread.start()
 
+    def give_feedback(self, outcome):
+        if outcome not in ("good", "bad", "neutral") or not self.brain:
+            return False
+        self._feedback = outcome
+        self._feedback_event.set()
+        return True
+
     def stop(self):
         self._stop.set()
+        self._feedback_event.set()
         try:
-            import pyautogui
             pyautogui.mouseUp()
-            for key in list(ALLOWED_KEYS):
+            for key in ("w", "a", "s", "d", "space"):
                 pyautogui.keyUp(key)
         except Exception:
             pass
         self.on_status("Durduruluyor…")
 
+    @staticmethod
+    def _state_from_capture(encoded):
+        raw = base64.b64decode(encoded)
+        with Image.open(io.BytesIO(raw)) as image:
+            return encode_screen(image)
+
     def _loop(self, game):
-        pyautogui = None
+        pyautogui.FAILSAFE = True
+        pyautogui.PAUSE = 0.04
         try:
-            import pyautogui
-            pyautogui.FAILSAFE = True
-            pyautogui.PAUSE = 0.05
             try:
                 import ctypes
                 hwnd = int(game.get("hwnd", 0))
@@ -83,47 +76,52 @@ class GameAgent:
                     time.sleep(0.5)
             except Exception:
                 pass
-            self.on_status("OYUN KONTROLÜ AKTİF — durdurmak için F8")
+
+            self.on_status("OYA BRAIN AKTİF — Q-learning keşif aşamasında")
             while not self._stop.is_set():
-                image = capture_desktop_png()
-                observation = _clean_observation(_generate(
-                    VISION_MODEL,
-                    "Describe this game screenshot in 3 short factual sentences. Identify visible player situation, objective and obstacles. Do not guess. Reply in Turkish.",
-                    image=image,
-                    options={"temperature":0.0,"num_ctx":2048,"num_predict":100},
-                ))
-                self.on_observation("GÖZLEM\n" + observation)
-                if self._stop.is_set():
-                    break
-                raw = _generate(
-                    PLANNER_MODEL,
-                    "Return exactly one JSON object and no prose. Choose one small safe next game action based only on the screenshot. "
-                    'Allowed schemas: {"action":"press","key":"w","duration_ms":180}, '
-                    '{"action":"click","button":"left"}, or {"action":"wait"}. '
-                    "Allowed keys only: w,a,s,d,space,shift,ctrl,e,q,r,f. Duration max 500. "
-                    "If uncertain return {\"action\":\"wait\"}. Observation: " + observation,
-                    options={"temperature":0.0,"num_ctx":2048,"num_predict":70,"num_thread":4},
-                    output_format="json",
+                encoded = capture_desktop_png()
+                state = self._state_from_capture(encoded)
+                self._latest_state = state
+                action = self.brain.choose_action(state)
+                key = KEYS[action]
+                if key:
+                    pyautogui.keyDown(key)
+                    self._stop.wait(ACTION_MS / 1000)
+                    pyautogui.keyUp(key)
+
+                self.on_observation(
+                    "OYA BRAIN\n"
+                    f"Oyun: {self.brain.game_name}\n"
+                    f"Durum imzası: {state[:16]}…\n"
+                    f"Seçilen hareket: {action.upper()}\n"
+                    "Bu hamle işe yaradıysa İYİ HAMLE, yaramadıysa KÖTÜ HAMLE düğmesine bas."
                 )
-                action = _parse_action(raw)
+                self._feedback = None
+                self._feedback_event.clear()
+                self._feedback_event.wait(2.5)
                 if self._stop.is_set():
                     break
-                if action["action"] == "press":
-                    pyautogui.keyDown(action["key"])
-                    self._stop.wait(action["duration_ms"] / 1000)
-                    pyautogui.keyUp(action["key"])
-                elif action["action"] == "click":
-                    pyautogui.click(button=action["button"])
-                else:
-                    self._stop.wait(0.5)
-                self._stop.wait(0.25)
+
+                next_encoded = capture_desktop_png()
+                next_state = self._state_from_capture(next_encoded)
+                feedback = self._feedback or "neutral"
+                self.brain.reward(feedback, next_state)
+                self.brain.save()
+                summary = self.brain.summary()
+                self.on_learning(
+                    f"Öğrenilen durum: {summary['states']}  |  Deneyim: {summary['steps']}  |  "
+                    f"Geri bildirim: {summary['feedback']}  |  Keşif: %{summary['exploration'] * 100:.0f}"
+                )
+                self._stop.wait(0.2)
         except Exception as exc:
             self.on_status("DURDU: " + str(exc))
         finally:
             try:
                 pyautogui.mouseUp()
-                for key in list(ALLOWED_KEYS):
+                for key in ("w", "a", "s", "d", "space"):
                     pyautogui.keyUp(key)
+                if self.brain:
+                    self.brain.save()
             except Exception:
                 pass
             self.on_status("DURDURULDU")
