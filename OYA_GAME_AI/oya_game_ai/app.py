@@ -44,7 +44,7 @@ class OYAGameAI:
         names.pack(side="left")
         tk.Label(names, text="OYA GAME AI", fg=TEXT, bg=BG, font=("Segoe UI", 23, "bold")).pack(anchor="w")
         tk.Label(names, text="FROM-SCRATCH Q-LEARNING BRAIN", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(header, text="VERSION 0.11.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
+        tk.Label(header, text="VERSION 0.11.1", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
 
         panel = tk.Frame(self.root, bg=PANEL, highlightbackground="#303943", highlightthickness=1)
         panel.pack(fill="both", expand=True, padx=24, pady=5)
@@ -86,7 +86,7 @@ class OYAGameAI:
         self.analysis = tk.Text(left, height=8, wrap="word", bg="#090c10", fg=TEXT, insertbackground=TEXT,
             relief="flat", bd=0, font=("Segoe UI", 9), padx=10, pady=9)
         self.analysis.pack(fill="both", expand=True, padx=14, pady=(0, 10))
-        self.analysis.insert("1.0", "OYA BRAIN: Roblox penceresine normal WASD / çapraz hareket / zıplama girdileri gönderir. Ekran değişimlerinden keşif ödülü üretir ve oyun profiline göre öğrenmeyi kaydeder.")
+        self.analysis.insert("1.0", "OYA BRAIN: Yalnızca Roblox oyun penceresini izler. Başlangıçta ESC ile açık sohbet alanını kapatır; ardından normal WASD / çapraz hareket / zıplama girdileri gönderir. Ekran değişimlerinden keşif ödülü üretir ve oyun profiline göre öğrenmeyi kaydeder.")
         self.analysis.config(state="disabled")
         self.message = tk.Label(left, text="İzleme kapalı.", fg=MUTED, bg="#101419", justify="left", anchor="w", font=("Segoe UI", 8))
         self.message.pack(fill="x", padx=14, pady=(0, 12))
