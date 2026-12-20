@@ -1,7 +1,7 @@
-name: OYA GAME AI Windows Installer
+name: OYA BRAIN 1.0 Windows Installer
 on:
   push:
-    branches: [oya-game-ai-standalone]
+    branches: [oya-game-ai-standalone, oya-brain-1.0-independent]
     paths:
       - 'OYA_GAME_AI/**'
       - '.github/workflows/oya-game-ai-windows.yml'
@@ -34,8 +34,6 @@ jobs:
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: OYA_GAME_AI_Setup
-          path: OYA_GAME_AI/installer/OYA_GAME_AI_Setup.exe
+          name: OYA_BRAIN_1_0_Setup
+          path: OYA_GAME_AI/installer/OYA_BRAIN_1.0_Setup.exe
           if-no-files-found: error
-
-# Rebuild trigger for OYA GAME AI 0.6.0
