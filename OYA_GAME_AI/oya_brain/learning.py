@@ -3,7 +3,7 @@ from __future__ import annotations
 import json, math, os, random, re, tempfile
 from pathlib import Path
 
-ACTIONS=("w","a","s","d","wa","wd","sa","sd","space","wait")
+ACTIONS=("w","a","s","d","wa","wd","sa","sd","space","look_left","look_right","look_up","look_down","wait")
 
 class Brain:
     def __init__(self,profile,root=None,seed=None):
