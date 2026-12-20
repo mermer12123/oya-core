@@ -1,6 +1,7 @@
 """Hand-built visual features and coarse state abstraction; no pretrained model/network calls."""
 from __future__ import annotations
 
+
 def inspect_frame(image):
     rgb = image.convert("RGB")
     small = rgb.resize((16, 12))
@@ -20,9 +21,16 @@ def inspect_frame(image):
             if y<11: edges.append(min(15,abs(gray[i]-gray[i+16])))
     edge_avg=sum(edges)//max(1,len(edges))
 
-    # Pool 16x12 pixels into a stable 4x3 visual signature. This lets
-    # nearby frames share a state instead of creating a new Q-table row
-    # for every tiny camera/pixel movement.
+    # Coarse red/blue HUD color signals. This reports color presence only;
+    # it does not identify players, infer teams, or select targets.
+    red_signal = 0
+    blue_signal = 0
+    for r, g, b in pixels:
+        if r >= 150 and r >= g * 1.45 and r >= b * 1.30:
+            red_signal += 1
+        if b >= 130 and b >= r * 1.25 and b >= g * 1.10:
+            blue_signal += 1
+
     pooled=[]
     for gy in range(3):
         for gx in range(4):
@@ -32,7 +40,15 @@ def inspect_frame(image):
     total=max(1,sum(hist))
     colors=tuple(min(3, int((sum(hist[i:i+4])/total)*12)) for i in (0,4,8))
     state="".join(format(v,"x") for v in pooled)+"-"+ "".join(map(str,colors)) + f"-{min(7,edge_avg//2)}"
-    return {"state":state,"spatial":tuple(spatial),"histogram":tuple(hist),"edge_level":edge_avg}
+    return {
+        "state": state,
+        "spatial": tuple(spatial),
+        "histogram": tuple(hist),
+        "edge_level": edge_avg,
+        "red_signal": red_signal,
+        "blue_signal": blue_signal,
+    }
+
 
 def visual_change(previous,current):
     if previous is None: return 0.0
