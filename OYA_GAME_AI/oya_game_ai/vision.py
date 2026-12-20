@@ -150,3 +150,94 @@ def analyze_current_screen(game_name="oyun"):
         options={"temperature":0.1,"num_ctx":2048,"num_predict":120,"num_thread":4})
     plan = plan.strip()[:700]
     return "EKRAN GÖZLEMİ (MOONDREAM)\n" + observations + "\n\nPLAN (QWEN 3.5 4B)\n" + plan
+
+
+def _ensure_ollama_server():
+    """Start Ollama silently when installed but its local API is not running."""
+    try:
+        with urllib.request.urlopen(OLLAMA_URL + "/api/tags", timeout=2):
+            return
+    except Exception:
+        pass
+    exe = _ollama_executable()
+    if not exe:
+        raise RuntimeError("Yerel görsel yapay zekâ için Ollama bulunamadı.")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        subprocess.Popen([exe, "serve"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=flags)
+    except Exception:
+        pass
+    for _ in range(40):
+        try:
+            with urllib.request.urlopen(OLLAMA_URL + "/api/tags", timeout=2):
+                return
+        except Exception:
+            time.sleep(0.5)
+    raise RuntimeError("Ollama yerel servisi başlatılamadı. Ollama'nın kurulu olduğunu kontrol et.")
+
+
+def ensure_vision_ready(progress=None):
+    """Ensure the compact vision model is present without downloading a second planner."""
+    _ensure_ollama_server()
+    names = installed_models()
+    if _has_model(names, VISION_MODEL):
+        return True
+    exe = _ollama_executable()
+    if not exe:
+        raise RuntimeError("Moondream görsel modeli indirilemiyor: Ollama bulunamadı.")
+    if progress:
+        progress("Moondream görsel modeli indiriliyor (ilk kullanım)…")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    proc = subprocess.run([exe, "pull", VISION_MODEL], capture_output=True, text=True,
+                          timeout=2400, creationflags=flags)
+    if proc.returncode:
+        raise RuntimeError("Moondream indirilemedi: " + (proc.stderr or proc.stdout or "Bilinmeyen hata")[-700:])
+    return True
+
+
+def analyze_game_window(hwnd, previous_context=""):
+    """Classify the visible Roblox game and choose one ordinary keyboard action."""
+    from .screen import capture_window_png
+    ensure_vision_ready()
+    encoded = capture_window_png(hwnd)
+    prompt = (
+        "You are observing a live Roblox game screenshot. Identify only what is visibly supported. "
+        "Classify the game genre (obby/platformer, simulator, tycoon, roleplay, racing, survival, "
+        "shooter, puzzle, lobby/menu, or unknown). State the likely immediate objective and a short "
+        "description of the visible scene. Then choose exactly one next ordinary keyboard action from "
+        "this list: w, a, s, d, wa, wd, sa, sd, space, wait. "
+        "Do not invent unseen goals. If loading, in a menu, or uncertain, choose wait. "
+        "No mouse actions, clicks, typing, exploits, or game modifications. "
+        "Return only a JSON object with keys game_type, objective, scene, action, confidence. "
+        "confidence must be a number from 0 to 1. "
+        + ("Previous context: " + previous_context[:350] if previous_context else "")
+    )
+    raw = _generate(
+        VISION_MODEL, prompt, image=encoded,
+        options={"temperature": 0.1, "num_ctx": 2048, "num_predict": 150},
+        output_format="json",
+    )
+    try:
+        data = json.loads(raw)
+    except Exception:
+        match = re.search(r"\{.*\}", raw, flags=re.S)
+        if not match:
+            raise RuntimeError("Görsel model oyun analizini yapılandırılmış biçimde döndüremedi.")
+        data = json.loads(match.group(0))
+    allowed = {"w", "a", "s", "d", "wa", "wd", "sa", "sd", "space", "wait"}
+    action = str(data.get("action", "wait")).strip().lower()
+    if action not in allowed:
+        action = "wait"
+    try:
+        confidence = max(0.0, min(1.0, float(data.get("confidence", 0.0))))
+    except (TypeError, ValueError):
+        confidence = 0.0
+    return {
+        "game_type": str(data.get("game_type", "Bilinmiyor"))[:80],
+        "objective": str(data.get("objective", "Amaç henüz belirlenemedi"))[:220],
+        "scene": str(data.get("scene", "Sahne analiz edildi"))[:260],
+        "action": action,
+        "confidence": confidence,
+    }
