@@ -1,28 +1,34 @@
-# OYA GAME AI 0.8.0
+# OYA GAME AI 0.10.0
 
-OYA GAME AI now includes **OYA Brain**, a lightweight from-scratch tabular Q-learning foundation.
+OYA GAME AI is a lightweight local game-exploration prototype with a tabular Q-learning agent.
 
-## How the learning loop works
+## Roblox experience detection
 
-1. The app captures the desktop game screen.
-2. A compact 8×6 grayscale signature represents the current visual state.
-3. Q-learning chooses a bounded action from wait, W, A, S, D, and Space.
-4. The player can label the outcome with **İYİ HAMLE** or **KÖTÜ HAMLE**.
-5. The Q-table is updated and saved separately for each detected game under:
-   `%LOCALAPPDATA%\\OYA GAME AI\\learning`
+When Roblox is running, OYA checks the newest recent files in the local Roblox logs folder:
 
-The learner is independent of Ollama and does not download or use Moondream or Qwen. It is an early learning foundation: the coarse screen signature does not understand arbitrary game objectives or identify objects. Reliable skill improvement requires game-specific state/reward signals and repeated feedback. Start with a simple Roblox experience and provide feedback during play.
+`%LOCALAPPDATA%\\Roblox\\logs`
 
-## Safety and controls
+It looks for a PlaceId and, when present in the log, an experience title. The PlaceId becomes the stable learning-profile key, so the same Roblox experience reuses its saved learning data without asking the user to type its name. If the recent logs do not contain a PlaceId, the app asks for a fallback profile name.
 
-- F8 or the in-app stop button stops input.
-- Actions are restricted to W/A/S/D/Space and short durations.
-- No scripts are injected into games and no anti-cheat bypass is used.
+Roblox logs do not always contain the human-readable experience title. In that case OYA can still identify the place by its numeric PlaceId; it does not guess a title or inspect private game state.
+
+## How learning works
+
+1. OYA captures the desktop and converts the image to a compact 8×6 grayscale signature.
+2. Q-learning selects from a limited set of actions: wait, W, A, S, D, and Space.
+3. OYA observes the next screen, calculates a novelty-based exploration reward, updates its Q table, and saves the profile after each step.
+
+Learning data is stored separately under:
+`%LOCALAPPDATA%\\OYA GAME AI\\learning`
+
+## Important limitations
+
+- The visual signature is not OCR or semantic vision. It does not understand objectives, instructions, characters, obstacles, wins, or losses.
+- Novelty rewards visual change, not actual success. More screen changes do not necessarily mean better play.
+- The current controller only sends short keyboard actions; it does not aim with the mouse or understand camera movement.
+- Roblox experience detection reads local client logs only. It does not inject scripts, modify Roblox, access hidden game state, or bypass anti-cheat.
+- The agent is an early autonomous exploration prototype, not a human-level player. Test in a simple experience and use F8 or the Stop button if needed.
 
 ## Build
 
-Run `build_windows.bat` on Windows, or use the GitHub Actions workflow to create `OYA_GAME_AI_Setup.exe`.
-
-
-## 0.9.0 — Automatic self-play learning
-The agent no longer waits for manual good/bad feedback. After each bounded action it captures the next screen state, generates an intrinsic exploration reward from state novelty and transition novelty, penalizes unchanged screens, updates Q-values, and persists per-game visit/transition counts. This is self-supervised visual exploration, not semantic understanding of game objectives or proof of winning; reliable success detection still requires game-specific perception.
+Run `build_windows.bat` on Windows or use the GitHub Actions workflow to create `OYA_GAME_AI_Setup.exe`.
