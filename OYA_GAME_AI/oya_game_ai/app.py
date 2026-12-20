@@ -196,7 +196,7 @@ class OYAGameAI:
     def _start_hotkey(self):
         try:
             from pynput import keyboard
-            self.hotkey_listener = keyboard.Listener(on_press=lambda key: self.stop_clicked() if key == keyboard.Key.f8 else None)
+            self.hotkey_listener = keyboard.Listener(on_press=lambda key: self.root.after(0, self.stop_clicked) if key == keyboard.Key.f8 else None)
             self.hotkey_listener.daemon = True
             self.hotkey_listener.start()
         except Exception:
