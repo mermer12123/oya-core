@@ -3,7 +3,7 @@ from tkinter import messagebox
 import threading
 import psutil
 from .detector import find_game_windows
-from .vision import capture_desktop_png
+from .screen import capture_desktop_png
 from .learning import encode_screen
 from PIL import Image
 import base64, io
