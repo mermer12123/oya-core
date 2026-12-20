@@ -1,22 +1,24 @@
-# OYA GAME AI v0.4.0
+# OYA GAME AI 0.8.0
 
-Independent Windows desktop application, separate from OYA CORE.
+OYA GAME AI now includes **OYA Brain**, a lightweight from-scratch tabular Q-learning foundation.
 
-## v0.4.0
-- Excludes OYA GAME AI itself from detected games.
-- Recognizes common games from process names/window titles.
-- Reduces polling frequency to lower background load.
-- Optional local visual analysis using the Moondream vision model through Ollama.
-- Model is downloaded locally on request; first download requires internet, later inference is local.
-- Screen analysis describes visible game/UI state in Turkish.
+## How the learning loop works
 
-## Model setup
-1. Install and start Ollama for Windows.
-2. Open OYA GAME AI and choose **GÖRSEL MODELİ KUR**.
-3. The app downloads the `moondream` model through Ollama.
-4. Open a game, start game detection, then choose **EKRANI ANALİZ ET**.
+1. The app captures the desktop game screen.
+2. A compact 8×6 grayscale signature represents the current visual state.
+3. Q-learning chooses a bounded action from wait, W, A, S, D, and Space.
+4. The player can label the outcome with **İYİ HAMLE** or **KÖTÜ HAMLE**.
+5. The Q-table is updated and saved separately for each detected game under:
+   `%LOCALAPPDATA%\\OYA GAME AI\\learning`
 
-The app does not yet autonomously play games. This release is game detection plus local visual understanding. Future control adapters must be validated for games and modes that explicitly permit automation; no anti-cheat bypass or online account farming.
+The learner is independent of Ollama and does not download or use Moondream or Qwen. It is an early learning foundation: the coarse screen signature does not understand arbitrary game objectives or identify objects. Reliable skill improvement requires game-specific state/reward signals and repeated feedback. Start with a simple Roblox experience and provide feedback during play.
+
+## Safety and controls
+
+- F8 or the in-app stop button stops input.
+- Actions are restricted to W/A/S/D/Space and short durations.
+- No scripts are injected into games and no anti-cheat bypass is used.
 
 ## Build
-Install Python 3.12 and Inno Setup 6, then run build_windows.bat.
+
+Run `build_windows.bat` on Windows, or use the GitHub Actions workflow to create `OYA_GAME_AI_Setup.exe`.
