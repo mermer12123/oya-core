@@ -337,6 +337,7 @@ def test_studio_bridge_roundtrip():
 
 # Chat output cleanup must preserve real answers and never substitute a canned greeting.
 def test_chat_answer_cleanup():
+    # Regression: a failed reasoning-only generation must never become a welcome reply.
     from OYA_Core import clean_assistant_response
 
     assert clean_assistant_response("Xhanger CS2 ile ilgili bir platform.") == "Xhanger CS2 ile ilgili bir platform."
