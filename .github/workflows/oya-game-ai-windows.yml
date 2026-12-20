@@ -1,0 +1,39 @@
+name: OYA GAME AI Windows Installer
+on:
+  push:
+    branches: [oya-game-ai-standalone]
+    paths:
+      - 'OYA_GAME_AI/**'
+      - '.github/workflows/oya-game-ai-windows.yml'
+  workflow_dispatch:
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: OYA_GAME_AI
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run tests
+        run: |
+          python -m unittest discover -s tests -v
+      - name: Build standalone application
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name OYA_GAME_AI main.py
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Setup.exe
+        run: iscc installer.iss
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: OYA_GAME_AI_Setup
+          path: OYA_GAME_AI/installer/OYA_GAME_AI_Setup.exe
+          if-no-files-found: error
