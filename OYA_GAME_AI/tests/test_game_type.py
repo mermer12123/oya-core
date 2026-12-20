@@ -6,7 +6,9 @@ class GenreTests(unittest.TestCase):
     def test_title_classification(self):
         self.assertEqual(classify_game("Roblox - Tower Obby", None)[0], "obby")
         self.assertEqual(classify_game("Roblox - Horror Doors", None)[0], "horror")
-        self.assertEqual(classify_game("Roblox - Car Racing", None)[0], "racing")\n        self.assertEqual(classify_game("BloxStrike", None)[0], "fps")\n        self.assertIn("look_left", STRATEGIES["fps"])
+        self.assertEqual(classify_game("Roblox - Car Racing", None)[0], "racing")
+        self.assertEqual(classify_game("BloxStrike", None)[0], "fps")
+        self.assertIn("look_left", STRATEGIES["fps"])
     def test_unknown_is_honest(self):
         genre, confidence, _ = classify_game("Roblox", None)
         self.assertEqual(genre, "unknown")
