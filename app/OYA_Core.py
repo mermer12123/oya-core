@@ -184,6 +184,34 @@ def is_online(timeout=3.0) -> bool:
         return False
 
 
+def clean_assistant_response(raw):
+    """Return only a user-facing answer; never replace model failures with a greeting."""
+    import re
+
+    answer = (raw or "").strip()
+    final_markers = (
+        r"(?is)Final\s+(?:Polish|Answer)(?:\s*\([^)]*\))?\s*:\s*",
+        r"(?is)Nihai\s+Cevap\s*:\s*",
+        r"(?is)Son\s+Cevap\s*:\s*",
+    )
+    for marker in final_markers:
+        matches = list(re.finditer(marker, answer))
+        if matches:
+            answer = answer[matches[-1].end():].strip()
+            break
+
+    # Some GGUF chat templates put private reasoning in tagged blocks.
+    answer = re.sub(r"(?is)<(?:think|analysis)>.*?</(?:think|analysis)>", " ", answer)
+    answer = re.sub(r"(?is)<\|(?:im_start|im_end|end_of_turn|fim_suffix)\|>", " ", answer)
+    answer = answer.strip()
+
+    # If an untagged reasoning dump is all the model returned, signal failure.
+    # Do not mask it with the same canned welcome message on every prompt.
+    if re.search(r"(?i)thinking\s+process|analyze\s+the\s+request|final\s+polish", answer):
+        return ""
+    return answer
+
+
 # ---------------------------------------------------------------------------
 # Arka plan is parcaciklari
 # ---------------------------------------------------------------------------
@@ -278,26 +306,15 @@ class InferenceWorker(QThread):
                 temperature=float(self.config.get("temperature", 0.65)),
                 max_tokens=int(self.config.get("max_tokens", 700)),
             )
-            answer = result["choices"][0]["message"].get("content", "").strip()
-            # Bazi dusunme odakli GGUF sablonlari ic muhakemeyi content alanina
-            # yazabilir. Bilinen nihai-cevap ayiraclarindan sonrasini goster.
-            import re
-            final_markers = (
-                r"(?is)Final\s+(?:Polish|Answer)(?:\s*\([^)]*\))?\s*:\s*",
-                r"(?is)Nihai\s+Cevap\s*:\s*",
-                r"(?is)Son\s+Cevap\s*:\s*",
-            )
-            for marker in final_markers:
-                matches = list(re.finditer(marker, answer))
-                if matches:
-                    answer = answer[matches[-1].end():].strip()
-                    break
-            # Dusunme metni ayirac olmadan geldiyse ic muhakemeyi kullaniciya
-            # gostermek yerine guvenli, kisa bir yanitla degistir.
-            if re.search(r"(?i)thinking\s+process|analyze\s+the\s+request|final\s+polish", answer):
-                answer = "Merhaba! Ben OYA Core. Size nasil yardimci olabilirim?"
+            raw_answer = result["choices"][0]["message"].get("content", "")
+            answer = clean_assistant_response(raw_answer)
             if not answer:
-                answer = "Model bos yanit dondurdu. Istegini biraz farkli ifade ederek tekrar deneyebilirsin."
+                self.failed.emit(
+                    "Model bu mesaj için kullanıcıya gösterilebilir bir cevap üretmedi. "
+                    "Düşünme metni yerine nihai cevap üretilemedi; tekrar deneyebilirsin."
+                )
+                del llm
+                return
             label = self.model_label + (" - CPU moduna dusuldu" if used_gpu == 0 and requested_gpu > 0 else "")
             self.finished_text.emit(answer, label)
             del llm
