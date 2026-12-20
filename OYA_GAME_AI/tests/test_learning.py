@@ -1,6 +1,6 @@
 import tempfile, unittest
 from PIL import Image
-from oya_game_ai.learning import QLearningBrain, encode_screen, ACTIONS
+from oya_game_ai.learning import QLearningBrain, encode_screen, ACTIONS, MOVEMENT_ACTIONS
 
 class LearningTests(unittest.TestCase):
     def test_encoder(self):
@@ -11,6 +11,19 @@ class LearningTests(unittest.TestCase):
     def test_action_allowlist(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertIn(QLearningBrain("Test", folder, seed=2).choose_action("s"), ACTIONS)
+
+    def test_exploration_does_not_stick_on_wait(self):
+        with tempfile.TemporaryDirectory() as folder:
+            brain = QLearningBrain("Test", folder, seed=4)
+            actions = [brain.choose_action("same-state") for _ in range(1)]
+            self.assertIn(actions[0], MOVEMENT_ACTIONS)
+
+    def test_wait_is_not_default_when_values_tie(self):
+        with tempfile.TemporaryDirectory() as folder:
+            brain = QLearningBrain("Test", folder, seed=3)
+            brain.q["s"] = {a: 0.0 for a in ACTIONS}
+            for _ in range(50):
+                self.assertIn(brain.choose_action("s"), MOVEMENT_ACTIONS)
 
     def test_automatic_reward_without_feedback(self):
         with tempfile.TemporaryDirectory() as folder:
