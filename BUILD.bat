@@ -51,6 +51,15 @@ if errorlevel 1 (
     exit /b 1
 )
 
+echo [2c/5] OYA CORE logo ve uygulama simgesi hazirlaniyor...
+set QT_QPA_PLATFORM=offscreen
+python tools\\generate_brand_assets.py
+if errorlevel 1 (
+    echo [HATA] OYA CORE marka gorselleri olusturulamadi.
+    pause
+    exit /b 1
+)
+
 echo [3/5] PyInstaller ile uygulama paketleniyor (konsol penceresiz)...
 pyinstaller installer\oya.spec --distpath installer\dist --workpath installer\build --noconfirm
 if errorlevel 1 (
