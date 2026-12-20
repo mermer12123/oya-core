@@ -1,4 +1,4 @@
-"""Turkish desktop interface for OYA BRAIN 1.0."""
+"""Turkish desktop interface for OYA BRAIN 1.1."""
 import tkinter as tk
 from tkinter import messagebox
 import psutil
@@ -9,12 +9,12 @@ BG="#0b0d10"; PANEL="#171b21"; RED="#ff3038"; TEXT="#f4f5f7"; MUTED="#9ba4af"; G
 
 class App:
     def __init__(self,root):
-        self.root=root; root.title("OYA BRAIN 1.0"); root.geometry("900x650"); root.minsize(760,560); root.configure(bg=BG)
-        self.games=[]; self.player=Player(self._status,self._observe,self._learn); self._ui(); self._refresh(); self._hotkey()
+        self.root=root; root.title("OYA BRAIN 1.1"); root.geometry("900x680"); root.minsize(760,580); root.configure(bg=BG)
+        self.games=[]; self.player=Player(self._status,self._observe,self._learn,self._genre); self._ui(); self._refresh(); self._hotkey()
     def _ui(self):
         head=tk.Frame(self.root,bg=BG); head.pack(fill="x",padx=24,pady=18)
         tk.Label(head,text="◉",fg=RED,bg=BG,font=("Segoe UI",30,"bold")).pack(side="left",padx=(0,12))
-        tk.Label(head,text="OYA BRAIN 1.0",fg=TEXT,bg=BG,font=("Segoe UI",23,"bold")).pack(side="left")
+        tk.Label(head,text="OYA BRAIN 1.1",fg=TEXT,bg=BG,font=("Segoe UI",23,"bold")).pack(side="left")
         tk.Label(head,text="KENDİ GÖRSEL ALGORİTMASI  •  KENDİ ÖĞRENMESİ",fg=MUTED,bg=BG,font=("Segoe UI",8,"bold")).pack(side="right",anchor="s")
         panel=tk.Frame(self.root,bg=PANEL,highlightbackground="#303943",highlightthickness=1); panel.pack(fill="both",expand=True,padx=22,pady=5)
         bar=tk.Frame(panel,bg=PANEL); bar.pack(fill="x",padx=16,pady=14)
@@ -27,9 +27,11 @@ class App:
         right=tk.Frame(body,bg="#101419",width=230); right.pack(side="right",fill="y"); right.pack_propagate(False)
         tk.Label(left,text="BULUNAN OYUN PENCERELERİ",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=10)
         self.list=tk.Listbox(left,bg="#090c10",fg=TEXT,selectbackground="#5b2028",relief="flat",font=("Segoe UI",10),height=4); self.list.pack(fill="x",padx=12)
-        tk.Label(left,text="OYA'NIN GÖZLEMİ",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(14,6))
+        tk.Label(left,text="OYA'NIN OYUN TÜRÜ TAHMİNİ",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(12,4))
+        self.genre_label=tk.Label(left,text="Henüz analiz yapılmadı.",fg=GREEN,bg="#090c10",justify="left",anchor="w",wraplength=560,font=("Segoe UI",10)); self.genre_label.pack(fill="x",padx=12,pady=(0,8))
+        tk.Label(left,text="OYA'NIN GÖZLEMİ",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(8,6))
         self.log=tk.Text(left,bg="#090c10",fg=TEXT,insertbackground=TEXT,relief="flat",wrap="word",font=("Segoe UI",9),height=12); self.log.pack(fill="both",expand=True,padx=12,pady=(0,12))
-        self.log.insert("1.0","OYA BRAIN hazır. Oyunları tara ve bir pencere seç.\n\nHazır dil modeli kullanmaz. Ekrandan kendi sayısal görsel özelliklerini çıkarır; Q-learning ile hareket sonuçlarını kaydeder. Bu ilk sürüm oyun hedeflerini insan gibi anlamaz."); self.log.config(state="disabled")
+        self.log.insert("1.0","OYA BRAIN hazır. Oyunları tara ve bir pencere seç.\n\nOYA, pencere başlığı ve kendi basit görsel ipuçlarıyla oyun türünü tahmin eder; türe göre hareket seçeneklerini değiştirir. Güven düşükse Belirsiz olarak kalır. Oyun hedeflerini henüz insan gibi anlamaz."); self.log.config(state="disabled")
         tk.Label(right,text="ÖĞRENME DURUMU",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(14,8))
         self.learn_label=tk.Label(right,text="Henüz oturum yok.",fg=GREEN,bg="#101419",justify="left",wraplength=200,font=("Segoe UI",9)); self.learn_label.pack(anchor="w",padx=12)
         tk.Label(right,text="SİSTEM",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(20,8))
@@ -41,6 +43,7 @@ class App:
         self.root.after(0,lambda:self.status_label.config(text="● "+value[:100],fg=GREEN if "aktif" in value.lower() or "hazır" in value.lower() else MUTED))
     def _observe(self,value): self.root.after(0,lambda:self._set_log(value))
     def _learn(self,value): self.root.after(0,lambda:self.learn_label.config(text=value))
+    def _genre(self,value): self.root.after(0,lambda:self.genre_label.config(text=value))
     def scan(self):
         try:
             self.games=find_game_windows(); self.list.delete(0,tk.END)
@@ -68,7 +71,3 @@ class App:
         except Exception: pass
         self.root.after(2500,self._refresh)
 
-def main():
-    root=tk.Tk(); app=App(root)
-    root.protocol("WM_DELETE_WINDOW",lambda:(app.stop(),root.destroy()))
-    root.mainloop()
