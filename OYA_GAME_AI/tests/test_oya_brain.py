@@ -20,13 +20,34 @@ class VisionTests(unittest.TestCase):
 class LearningTests(unittest.TestCase):
     def test_learning_persists_between_sessions(self):
         with tempfile.TemporaryDirectory() as folder:
-            brain=Brain("test-game",root=folder,seed=1)
+            brain=Brain("BloxStrike",root=folder,seed=1)
             self.assertIn(brain.choose("state-a"),ACTIONS)
             self.assertGreater(brain.learn("state-b",0.4),0)
             brain.save()
-            restored=Brain("test-game",root=folder,seed=2)
+            restored=Brain("BloxStrike",root=folder,seed=2)
             self.assertEqual(restored.steps,1)
             self.assertEqual(restored.updates,1)
             self.assertTrue(Path(restored.path).exists())
+            self.assertGreater(restored.curiosity,0.0)
+            self.assertIn(restored.mood,("meraklı","heyecanlı","sabırsız","sakin"))
+
+    def test_new_visual_state_gets_exploration_bonus(self):
+        with tempfile.TemporaryDirectory() as folder:
+            brain=Brain("BloxStrike",root=folder,seed=3)
+            brain.choose("same")
+            first=brain.learn("new-place",0.0)
+            brain.choose("same")
+            second=brain.learn("new-place",0.0)
+            self.assertGreater(first,second)
+
+    def test_action_memory_is_saved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            brain=Brain("BloxStrike",root=folder,seed=4)
+            action=brain.choose("room")
+            brain.learn("corridor",0.2)
+            brain.save()
+            restored=Brain("BloxStrike",root=folder,seed=5)
+            self.assertEqual(restored.recent_actions,[action])
+            self.assertGreater(restored.action_visits["room"][action],0)
 
 if __name__=="__main__": unittest.main()
