@@ -16,12 +16,11 @@ KEYWORDS = {
 }
 STRATEGIES = {
     "obby": ("w", "wa", "wd", "a", "d", "space", "wait"),
-    "fps": ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "space", "look_left", "look_right", "look_up", "look_down", "wait"),
+    "fps": ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "space", "look_left", "look_right", "look_up", "look_down", "fire", "wait"),
     "horror": ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "wait"),
     "racing": ("w", "a", "d", "wa", "wd", "wait"),
     "survival": ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "space", "wait"),
     "simulator": ("w", "a", "s", "d", "wait"),
-    # Unknown games do not jump by default; start with basic movement and observation.
     "unknown": ("w", "a", "s", "d", "wait"),
 }
 
