@@ -44,7 +44,7 @@ class OYAGameAI:
         names.pack(side="left")
         tk.Label(names, text="OYA GAME AI", fg=TEXT, bg=BG, font=("Segoe UI", 23, "bold")).pack(anchor="w")
         tk.Label(names, text="GÖRSEL OYUN ANALİZİ + Q-LEARNING", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(header, text="VERSION 0.12.1", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
+        tk.Label(header, text="VERSION 0.12.3", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
 
         panel = tk.Frame(self.root, bg=PANEL, highlightbackground="#303943", highlightthickness=1)
         panel.pack(fill="both", expand=True, padx=24, pady=5)
