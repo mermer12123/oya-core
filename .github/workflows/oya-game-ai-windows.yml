@@ -37,3 +37,5 @@ jobs:
           name: OYA_GAME_AI_Setup
           path: OYA_GAME_AI/installer/OYA_GAME_AI_Setup.exe
           if-no-files-found: error
+
+# Rebuild trigger for OYA GAME AI 0.6.0
