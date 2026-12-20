@@ -22,6 +22,7 @@ class LearningTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             brain = QLearningBrain("Test", folder, seed=3)
             brain.q["s"] = {a: 0.0 for a in ACTIONS}
+            brain.steps = 10000  # deterministic exploitation path
             for _ in range(50):
                 self.assertIn(brain.choose_action("s"), MOVEMENT_ACTIONS)
 
