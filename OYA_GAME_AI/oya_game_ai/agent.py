@@ -1,18 +1,18 @@
-"""Autonomous bounded game controller using ordinary keyboard input."""
+"""Autonomous bounded game controller using normal scan-code keyboard input."""
 import base64, io, threading, time
 from PIL import Image
-import pyautogui
+import pydirectinput
 from .learning import QLearningBrain, encode_screen
 from .screen import capture_desktop_png
 
-# Combinations let the agent explore diagonals as well as individual directions.
 KEYS = {
     "w": ("w",), "a": ("a",), "s": ("s",), "d": ("d",),
     "wa": ("w", "a"), "wd": ("w", "d"),
     "sa": ("s", "a"), "sd": ("s", "d"),
     "space": ("space",), "wait": (),
 }
-ACTION_MS = 360
+ACTION_MS = 500
+
 
 class GameAgent:
     def __init__(self, on_status=None, on_observation=None, on_learning=None):
@@ -22,6 +22,7 @@ class GameAgent:
         self._stop = threading.Event()
         self._thread = None
         self.brain = None
+        self._hwnd = 0
 
     @property
     def running(self):
@@ -31,6 +32,7 @@ class GameAgent:
         if self.running:
             return
         self.brain = QLearningBrain(str(game.get("game") or "Roblox"))
+        self._hwnd = int(game.get("hwnd", 0))
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, args=(game,), daemon=True)
         self._thread.start()
@@ -42,12 +44,11 @@ class GameAgent:
 
     @staticmethod
     def _release_all():
-        try:
-            pyautogui.mouseUp()
-            for key in ("w", "a", "s", "d", "space"):
-                pyautogui.keyUp(key)
-        except Exception:
-            pass
+        for key in ("w", "a", "s", "d", "space"):
+            try:
+                pydirectinput.keyUp(key)
+            except Exception:
+                pass
 
     @staticmethod
     def _state(encoded):
@@ -62,40 +63,43 @@ class GameAgent:
         try:
             import ctypes
             user32 = ctypes.windll.user32
-            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.ShowWindow(hwnd, 9)
             user32.SetForegroundWindow(hwnd)
-            time.sleep(0.65)
+            time.sleep(0.5)
             return user32.GetForegroundWindow() == hwnd
         except Exception:
             return False
 
     def _perform(self, action):
+        if self._hwnd:
+            import ctypes
+            if ctypes.windll.user32.GetForegroundWindow() != self._hwnd:
+                if not self._focus_game(self._hwnd):
+                    raise RuntimeError("Roblox penceresi odakta değil. Roblox'a tıkla ve OYA'yı yeniden başlat.")
         keys = KEYS[action]
         if not keys:
-            self._stop.wait(0.10)
+            self._stop.wait(0.12)
             return
         pressed = []
         try:
             for key in keys:
-                pyautogui.keyDown(key)
+                pydirectinput.keyDown(key)
                 pressed.append(key)
             self._stop.wait(ACTION_MS / 1000)
         finally:
             for key in reversed(pressed):
                 try:
-                    pyautogui.keyUp(key)
+                    pydirectinput.keyUp(key)
                 except Exception:
                     pass
 
     def _loop(self, game):
-        pyautogui.FAILSAFE = True
-        pyautogui.PAUSE = 0.03
+        pydirectinput.PAUSE = 0.02
+        error_status = None
         try:
-            hwnd = int(game.get("hwnd", 0))
-            if hwnd and not self._focus_game(hwnd):
-                self.on_status("Oyun penceresi öne getirilemedi; Roblox penceresine tıkla ve yeniden başlat.")
-                return
-            self.on_status("OYA OYNUYOR — WASD, çapraz hareket ve zıplama aktif")
+            if self._hwnd and not self._focus_game(self._hwnd):
+                raise RuntimeError("Roblox penceresi öne getirilemedi. Roblox penceresine tıkla ve yeniden başlat.")
+            self.on_status("OYA BRAIN AKTİF — normal klavye girdileri gönderiliyor")
             while not self._stop.is_set():
                 state = self._state(capture_desktop_png())
                 action = self.brain.choose_action(state)
@@ -107,10 +111,10 @@ class GameAgent:
                 self.brain.save()
                 summary = self.brain.summary()
                 self.on_observation(
-                    f"OYA GAME AI — GERÇEK GİRDİYLE OYNUYOR\n"
-                    f"Oyun profili: {self.brain.game_name}\n"
-                    f"Seçilen hareket: {action.upper()}\n"
-                    f"Otomatik keşif ödülü: {reward:+.3f}\n"
+                    f"OYA GAME AI — GİRDİ GÖNDERİLİYOR\\n"
+                    f"Oyun profili: {self.brain.game_name}\\n"
+                    f"Seçilen hareket: {action.upper()}\\n"
+                    f"Otomatik keşif ödülü: {reward:+.3f}\\n"
                     f"Gözlenen ekran durumu: {next_state[:16]}…"
                 )
                 self.on_learning(
@@ -119,12 +123,10 @@ class GameAgent:
                     f"Otomatik öğrenme: {summary['auto_updates']}  |  "
                     f"Keşif: %{summary['exploration'] * 100:.0f}"
                 )
-        except pyautogui.FailSafeException:
-            self.on_status("GÜVENLİ DURDURMA: Fare ekran köşesine götürüldü.")
         except Exception as exc:
-            self.on_status("DURDU: " + str(exc))
+            error_status = "DURDU: " + str(exc)
         finally:
             self._release_all()
             if self.brain:
                 self.brain.save()
-            self.on_status("DURDURULDU")
+            self.on_status(error_status or ("DURDURULDU" if self._stop.is_set() else "OYA OTURUMU BİTTİ"))
