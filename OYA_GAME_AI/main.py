@@ -1,4 +1,4 @@
-from oya_game_ai.app import main
+from oya_brain.app import main
 
 if __name__ == "__main__":
     main()
