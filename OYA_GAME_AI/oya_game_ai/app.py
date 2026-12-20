@@ -1,7 +1,9 @@
 import tkinter as tk
 from tkinter import messagebox
+import threading
 import psutil
 from .detector import find_game_windows
+from .vision import model_ready, ollama_installed, install_model, analyze_current_screen
 
 BG = "#0b0d10"
 PANEL = "#171b21"
@@ -16,106 +18,159 @@ class OYAGameAI:
     def __init__(self, root):
         self.root = root
         self.root.title("OYA GAME AI")
-        self.root.geometry("900x620")
-        self.root.minsize(760, 540)
+        self.root.geometry("980x700")
+        self.root.minsize(820, 620)
         self.root.configure(bg=BG)
         self.active = False
+        self.games_found = []
+        self.busy = False
         self._build()
-        self.root.after(800, self.refresh)
+        self.root.after(1200, self.refresh)
 
     def _build(self):
         header = tk.Frame(self.root, bg=BG)
-        header.pack(fill="x", padx=26, pady=(22, 16))
+        header.pack(fill="x", padx=26, pady=(20, 14))
         tk.Label(header, text="◉", fg=RED, bg=BG, font=("Segoe UI", 29, "bold")).pack(side="left", padx=(0, 12))
-        names = tk.Frame(header, bg=BG)
-        names.pack(side="left")
+        names = tk.Frame(header, bg=BG); names.pack(side="left")
         tk.Label(names, text="OYA GAME AI", fg=TEXT, bg=BG, font=("Segoe UI", 23, "bold")).pack(anchor="w")
-        tk.Label(names, text="SMART GAME PERCEPTION", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(header, text="VERSION 0.3.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
+        tk.Label(names, text="LOCAL GAME VISION", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        tk.Label(header, text="VERSION 0.4.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
 
         panel = tk.Frame(self.root, bg=PANEL, highlightbackground="#303943", highlightthickness=1)
-        panel.pack(fill="both", expand=True, padx=26, pady=5)
-        bar = tk.Frame(panel, bg=PANEL)
-        bar.pack(fill="x", padx=20, pady=18)
-        self.dot = tk.Label(bar, text="●", fg=GREY, bg=PANEL, font=("Segoe UI", 20))
-        self.dot.pack(side="left")
-        self.status = tk.Label(bar, text="KAPALI", fg=MUTED, bg=PANEL, font=("Segoe UI", 10, "bold"))
-        self.status.pack(side="left", padx=8)
-        self.toggle_btn = tk.Button(bar, text="İZLEMEYİ BAŞLAT", command=self.toggle,
+        panel.pack(fill="both", expand=True, padx=24, pady=5)
+        bar = tk.Frame(panel, bg=PANEL); bar.pack(fill="x", padx=18, pady=14)
+        self.dot = tk.Label(bar, text="●", fg=GREY, bg=PANEL, font=("Segoe UI", 20)); self.dot.pack(side="left")
+        self.status = tk.Label(bar, text="KAPALI", fg=MUTED, bg=PANEL, font=("Segoe UI", 10, "bold")); self.status.pack(side="left", padx=8)
+        self.toggle_btn = tk.Button(bar, text="OYUN ALGILAMAYI BAŞLAT", command=self.toggle,
             bg=RED, fg="white", activebackground="#d9232b", activeforeground="white",
-            relief="flat", bd=0, padx=20, pady=11, font=("Segoe UI", 10, "bold"), cursor="hand2")
+            relief="flat", bd=0, padx=16, pady=10, font=("Segoe UI", 9, "bold"), cursor="hand2")
         self.toggle_btn.pack(side="right")
 
-        content = tk.Frame(panel, bg=PANEL)
-        content.pack(fill="both", expand=True, padx=18, pady=(0, 18))
+        content = tk.Frame(panel, bg=PANEL); content.pack(fill="both", expand=True, padx=16, pady=(0, 14))
         left = tk.Frame(content, bg="#101419", highlightbackground="#303943", highlightthickness=1)
-        left.pack(side="left", fill="both", expand=True, padx=(0, 10))
-        right = tk.Frame(content, bg="#101419", width=220, highlightbackground="#303943", highlightthickness=1)
-        right.pack(side="right", fill="y")
-        right.pack_propagate(False)
+        left.pack(side="left", fill="both", expand=True, padx=(0, 9))
+        right = tk.Frame(content, bg="#101419", width=240, highlightbackground="#303943", highlightthickness=1)
+        right.pack(side="right", fill="y"); right.pack_propagate(False)
 
-        tk.Label(left, text="ALGILANAN OYUN PENCERELERİ", fg=TEXT, bg="#101419",
-                 font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=16, pady=(16, 10))
+        tk.Label(left, text="ALGILANAN OYUNLAR", fg=TEXT, bg="#101419", font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=(14, 8))
         self.games = tk.Listbox(left, bg="#090c10", fg=TEXT, selectbackground="#5b2028",
-            relief="flat", bd=0, font=("Segoe UI", 10), highlightthickness=0)
-        self.games.pack(fill="both", expand=True, padx=16, pady=(0, 12))
-        self.message = tk.Label(left, text="İzleme kapalı. Başlatınca açık pencereler taranır.",
-            fg=MUTED, bg="#101419", justify="left", anchor="w", wraplength=520,
-            font=("Segoe UI", 9))
-        self.message.pack(fill="x", padx=16, pady=(0, 14))
+            relief="flat", bd=0, font=("Segoe UI", 10), highlightthickness=0, height=5)
+        self.games.pack(fill="x", padx=14, pady=(0, 8))
+        actions = tk.Frame(left, bg="#101419"); actions.pack(fill="x", padx=14, pady=(0, 8))
+        self.install_btn = tk.Button(actions, text="GÖRSEL MODELİ KUR", command=self.install_clicked,
+            bg="#303943", fg=TEXT, relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
+        self.install_btn.pack(side="left")
+        self.analyze_btn = tk.Button(actions, text="EKRANI ANALİZ ET", command=self.analyze_clicked,
+            bg=RED, fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
+        self.analyze_btn.pack(side="left", padx=8)
+        tk.Label(left, text="MODEL ANALİZİ", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(8, 5))
+        self.analysis = tk.Text(left, height=8, wrap="word", bg="#090c10", fg=TEXT, insertbackground=TEXT,
+            relief="flat", bd=0, font=("Segoe UI", 9), padx=10, pady=9)
+        self.analysis.pack(fill="both", expand=True, padx=14, pady=(0, 10))
+        self.analysis.insert("1.0", "Önce Ollama ve Moondream görsel modelini kur. Ardından oyunu açıp ekran analizini başlat.")
+        self.analysis.config(state="disabled")
+        self.message = tk.Label(left, text="İzleme kapalı.", fg=MUTED, bg="#101419", justify="left", anchor="w", font=("Segoe UI", 8))
+        self.message.pack(fill="x", padx=14, pady=(0, 12))
 
-        tk.Label(right, text="SİSTEM KAYNAKLARI", fg=TEXT, bg="#101419",
-                 font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=15, pady=(17, 15))
-        self.cpu = self.metric(right, "CPU")
-        self.ram = self.metric(right, "RAM")
-        tk.Label(right, text="OYUN MOTORU", fg=TEXT, bg="#101419",
-                 font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=15, pady=(25, 8))
-        tk.Label(right, text="Algılama altyapısı hazır.\nOynama adaptörleri oyun\nbazında eklenecek.",
-                 fg=MUTED, bg="#101419", justify="left", font=("Segoe UI", 9)).pack(anchor="w", padx=15)
+        tk.Label(right, text="SİSTEM KAYNAKLARI", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(15, 12))
+        self.cpu = self.metric(right, "CPU"); self.ram = self.metric(right, "RAM")
+        tk.Label(right, text="GÖRSEL MODEL", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(20, 7))
+        self.model_status = tk.Label(right, text="Kontrol ediliyor…", fg=ORANGE, bg="#101419", justify="left", wraplength=200, font=("Segoe UI", 9))
+        self.model_status.pack(anchor="w", padx=14)
+        tk.Label(right, text="OYUN KONTROLÜ", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(20, 7))
+        tk.Label(right, text="Bu sürüm oyunu algılar ve ekranı analiz eder. Otomatik kontrol henüz etkin değildir.",
+            fg=MUTED, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8)).pack(anchor="w", padx=14)
         tk.Label(self.root, text="OYA GAME AI  •  BAĞIMSIZ WINDOWS UYGULAMASI",
-            fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(pady=(7, 14))
+            fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(pady=(6, 12))
+        self.check_model_status()
 
     def metric(self, parent, label):
-        frame = tk.Frame(parent, bg="#101419")
-        frame.pack(fill="x", padx=15, pady=4)
-        tk.Label(frame, text=label, fg=MUTED, bg="#101419",
-                 font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        value = tk.Label(frame, text="—", fg=TEXT, bg="#101419",
-                         font=("Segoe UI", 16, "bold"))
-        value.pack(anchor="w")
+        frame = tk.Frame(parent, bg="#101419"); frame.pack(fill="x", padx=14, pady=4)
+        tk.Label(frame, text=label, fg=MUTED, bg="#101419", font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        value = tk.Label(frame, text="—", fg=TEXT, bg="#101419", font=("Segoe UI", 15, "bold")); value.pack(anchor="w")
         return value
+
+    def set_analysis(self, value):
+        self.analysis.config(state="normal"); self.analysis.delete("1.0", tk.END)
+        self.analysis.insert("1.0", value); self.analysis.config(state="disabled")
+
+    def check_model_status(self):
+        def worker():
+            ready = model_ready()
+            self.root.after(0, lambda: self.model_status.config(
+                text=("Moondream hazır (yerel)." if ready else
+                      ("Ollama bulundu. Moondream modelini kur." if ollama_installed() else "Ollama kurulu değil.")),
+                fg=GREEN if ready else ORANGE))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def install_clicked(self):
+        if self.busy: return
+        self.busy = True; self.install_btn.config(state="disabled")
+        self.model_status.config(text="Moondream indiriliyor… İlk kurulumda internet gerekir.", fg=ORANGE)
+        def worker():
+            try:
+                install_model()
+                result = "Moondream görsel modeli kuruldu. Artık ekranı analiz edebilirsin."
+                color = GREEN
+            except Exception as exc:
+                result = str(exc); color = ORANGE
+            def finish():
+                self.busy = False; self.install_btn.config(state="normal")
+                self.model_status.config(text=result, fg=color)
+                self.set_analysis(result)
+            self.root.after(0, finish)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def analyze_clicked(self):
+        if self.busy: return
+        if not model_ready():
+            messagebox.showinfo("Model gerekli", "Önce GÖRSEL MODELİ KUR düğmesine bas.")
+            return
+        self.busy = True; self.analyze_btn.config(state="disabled")
+        self.set_analysis("Ekran analiz ediliyor… Oyun görünür durumda olsun.")
+        def worker():
+            try:
+                game = self.games_found[0]["game"] if self.games_found else "açık ekran"
+                result = analyze_current_screen(game)
+                color = GREEN
+            except Exception as exc:
+                result = str(exc); color = ORANGE
+            def finish():
+                self.busy = False; self.analyze_btn.config(state="normal")
+                self.set_analysis(result)
+                if color == ORANGE:
+                    self.model_status.config(text="Analiz sorunu: " + result, fg=ORANGE)
+            self.root.after(0, finish)
+        threading.Thread(target=worker, daemon=True).start()
 
     def toggle(self):
         self.active = not self.active
         if self.active:
-            self.dot.config(fg=GREEN)
-            self.status.config(text="İZLEME AKTİF", fg=GREEN)
-            self.toggle_btn.config(text="İZLEMEYİ DURDUR")
+            self.dot.config(fg=GREEN); self.status.config(text="OYUN ALGILAMA AKTİF", fg=GREEN)
+            self.toggle_btn.config(text="ALGILAMAYI DURDUR")
         else:
-            self.dot.config(fg=GREY)
-            self.status.config(text="KAPALI", fg=MUTED)
-            self.toggle_btn.config(text="İZLEMEYİ BAŞLAT")
-            self.games.delete(0, tk.END)
+            self.dot.config(fg=GREY); self.status.config(text="KAPALI", fg=MUTED)
+            self.toggle_btn.config(text="OYUN ALGILAMAYI BAŞLAT")
+            self.games.delete(0, tk.END); self.games_found = []
             self.message.config(text="İzleme durduruldu.")
 
     def refresh(self):
         try:
             self.cpu.config(text=f"{psutil.cpu_percent(interval=None):.0f}%")
             mem = psutil.virtual_memory()
-            self.ram.config(text=f"{mem.percent:.0f}%  ({mem.used // 1073741824}/{mem.total // 1073741824} GB)")
+            self.ram.config(text=f"{mem.percent:.0f}% ({mem.used // 1073741824}/{mem.total // 1073741824} GB)")
             if self.active:
-                items = find_game_windows()
+                self.games_found = find_game_windows()
                 self.games.delete(0, tk.END)
-                for item in items:
-                    self.games.insert(tk.END, f'{item["title"]}  [{item["process"]}]')
-                if not items:
-                    self.games.insert(tk.END, "Oyun benzeri pencere bulunamadı.")
-                self.message.config(text=f"{len(items)} olası oyun penceresi bulundu. Bu sürüm algılama/izleme yapar.")
+                for item in self.games_found:
+                    self.games.insert(tk.END, f'{item["game"]}  [{item["process"]}]')
+                if not self.games_found:
+                    self.games.insert(tk.END, "Desteklenen oyun penceresi bulunamadı.")
+                self.message.config(text=f"{len(self.games_found)} oyun penceresi algılandı. Görsel analiz için düğmeye bas.")
         except Exception as exc:
-            self.dot.config(fg=ORANGE)
-            self.status.config(text="SORUN", fg=ORANGE)
+            self.dot.config(fg=ORANGE); self.status.config(text="SORUN", fg=ORANGE)
             self.message.config(text=f"Algılama hatası: {exc}")
-        self.root.after(1800, self.refresh)
+        self.root.after(3000, self.refresh)
 
 def main():
     root = tk.Tk()
