@@ -1,40 +1,16 @@
-"""Lightweight from-scratch tabular Q-learning for OYA GAME AI.
-
-This is an algorithmic learner, not a pretrained language model. It learns action
-values from state transitions and explicit outcome feedback. Screen encoding is
-intentionally small so it can run on low-memory Windows PCs.
-"""
+"""Tabular Q-learning with automatic intrinsic rewards from screen transitions."""
 from __future__ import annotations
-
-import json
-import math
-import os
-import random
-import re
-import tempfile
+import json, math, os, random, re, tempfile
 from pathlib import Path
-from typing import Iterable
 
 ACTIONS = ("wait", "w", "a", "s", "d", "space")
-DEFAULT_ALPHA = 0.18
-DEFAULT_GAMMA = 0.92
-DEFAULT_EPSILON = 0.35
-MIN_EPSILON = 0.06
-
+DEFAULT_ALPHA, DEFAULT_GAMMA = 0.18, 0.92
 
 def encode_screen(image) -> str:
-    """Turn a PIL image into a compact 8x6 luminance state signature."""
     gray = image.convert("L").resize((8, 6))
-    # Four luminance levels per cell; 48 cells form a compact state key.
-    values = []
-    for pixel in gray.getdata():
-        values.append(str(min(3, int(pixel) // 64)))
-    return "".join(values)
-
+    return "".join(str(min(3, int(pixel) // 64)) for pixel in gray.getdata())
 
 class QLearningBrain:
-    """Persistent tabular Q-learning policy with user-confirmed rewards."""
-
     def __init__(self, game_name: str, storage_dir=None, seed=None):
         self.game_name = (game_name or "default").strip()[:80]
         safe = re.sub(r"[^a-zA-Z0-9_-]+", "_", self.game_name).strip("_") or "default"
@@ -44,103 +20,94 @@ class QLearningBrain:
         self.storage_dir = Path(storage_dir)
         self.path = self.storage_dir / (safe.lower() + ".json")
         self.random = random.Random(seed)
-        self.q: dict[str, dict[str, float]] = {}
-        self.steps = 0
-        self.feedback_count = 0
+        self.q, self.visits, self.transitions = {}, {}, {}
+        self.steps = self.auto_updates = 0
+        self.total_reward = 0.0
         self.pending = None
         self.load()
 
     @property
     def epsilon(self):
-        # Exploration gradually decreases as the game-specific experience grows.
-        return max(MIN_EPSILON, DEFAULT_EPSILON * math.exp(-self.steps / 500.0))
+        return max(0.06, 0.35 * math.exp(-self.steps / 700.0))
 
-    def values(self, state: str):
+    def values(self, state):
         row = self.q.setdefault(state, {})
-        return {action: float(row.get(action, 0.0)) for action in ACTIONS}
+        return {a: float(row.get(a, 0.0)) for a in ACTIONS}
 
-    def choose_action(self, state: str) -> str:
+    def choose_action(self, state):
         values = self.values(state)
         if self.random.random() < self.epsilon:
             action = self.random.choice(ACTIONS)
         else:
             best = max(values.values())
-            candidates = [a for a in ACTIONS if values[a] == best]
-            action = self.random.choice(candidates)
+            action = self.random.choice([a for a in ACTIONS if values[a] == best])
         self.pending = (state, action)
         self.steps += 1
         return action
 
-    def learn(self, next_state: str, reward: float, terminal=False):
-        """Apply one Q-learning update using the latest action and observed result."""
+    def learn(self, next_state, reward):
         if self.pending is None:
             return False
         state, action = self.pending
         row = self.q.setdefault(state, {})
         old = float(row.get(action, 0.0))
-        future = 0.0 if terminal else max(self.values(next_state).values())
-        target = float(reward) + DEFAULT_GAMMA * future
-        row[action] = old + DEFAULT_ALPHA * (target - old)
+        future = max(self.values(next_state).values())
+        row[action] = old + DEFAULT_ALPHA * (float(reward) + DEFAULT_GAMMA * future - old)
         self.pending = None
-        self.feedback_count += 1
         return True
 
-    def reward(self, outcome: str, next_state: str):
-        """Translate explicit user feedback into a bounded learning reward."""
-        labels = {
-            "good": 1.0,
-            "bad": -1.0,
-            "neutral": 0.0,
-        }
-        if outcome not in labels:
-            raise ValueError("outcome must be good, bad, or neutral")
-        return self.learn(next_state, labels[outcome])
+    def learn_from_play(self, next_state):
+        """Reward new visual states/transitions and penalize unchanged screens."""
+        if self.pending is None:
+            return 0.0
+        previous, action = self.pending
+        visits = self.visits.get(next_state, 0)
+        key = previous + ":" + action + ":" + next_state
+        transition_visits = self.transitions.get(key, 0)
+        if next_state == previous:
+            reward = -0.25
+        else:
+            reward = 0.65 / math.sqrt(1 + visits) + 0.25 / math.sqrt(1 + transition_visits)
+        self.visits[next_state] = visits + 1
+        self.transitions[key] = transition_visits + 1
+        self.learn(next_state, reward)
+        self.auto_updates += 1
+        self.total_reward += reward
+        return reward
 
     def save(self):
         self.storage_dir.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "version": 1,
-            "game_name": self.game_name,
-            "steps": self.steps,
-            "feedback_count": self.feedback_count,
-            "q": self.q,
-        }
-        fd, temp_name = tempfile.mkstemp(prefix=self.path.name, suffix=".tmp", dir=str(self.storage_dir))
+        payload = {"version": 2, "game_name": self.game_name, "steps": self.steps,
+                   "auto_updates": self.auto_updates, "total_reward": self.total_reward,
+                   "q": self.q, "visits": self.visits, "transitions": self.transitions}
+        fd, tmp = tempfile.mkstemp(prefix=self.path.name, suffix=".tmp", dir=str(self.storage_dir))
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump(payload, stream, ensure_ascii=False, separators=(",", ":"))
-            os.replace(temp_name, self.path)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+            os.replace(tmp, self.path)
         finally:
-            if os.path.exists(temp_name):
-                os.unlink(temp_name)
+            if os.path.exists(tmp):
+                os.unlink(tmp)
 
     def load(self):
         try:
-            payload = json.loads(self.path.read_text(encoding="utf-8"))
-            if payload.get("version") != 1:
+            p = json.loads(self.path.read_text(encoding="utf-8"))
+            if p.get("version") not in (1, 2):
                 return
-            self.steps = max(0, int(payload.get("steps", 0)))
-            self.feedback_count = max(0, int(payload.get("feedback_count", 0)))
-            raw = payload.get("q", {})
-            if isinstance(raw, dict):
-                self.q = {
-                    str(state): {
-                        str(action): max(-100.0, min(100.0, float(value)))
-                        for action, value in row.items() if action in ACTIONS
-                    }
-                    for state, row in raw.items() if isinstance(row, dict)
-                }
+            self.steps = max(0, int(p.get("steps", 0)))
+            self.auto_updates = max(0, int(p.get("auto_updates", p.get("feedback_count", 0))))
+            self.total_reward = float(p.get("total_reward", 0.0))
+            self.q = {str(s): {str(a): max(-100.0, min(100.0, float(v)))
+                      for a, v in row.items() if a in ACTIONS}
+                      for s, row in p.get("q", {}).items() if isinstance(row, dict)}
+            self.visits = {str(k): max(0, int(v)) for k, v in p.get("visits", {}).items()}
+            self.transitions = {str(k): max(0, int(v)) for k, v in p.get("transitions", {}).items()}
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
-            self.q = {}
-            self.steps = 0
-            self.feedback_count = 0
+            self.q, self.visits, self.transitions = {}, {}, {}
+            self.steps = self.auto_updates = 0
+            self.total_reward = 0.0
 
     def summary(self):
-        return {
-            "game": self.game_name,
-            "states": len(self.q),
-            "steps": self.steps,
-            "feedback": self.feedback_count,
-            "exploration": round(self.epsilon, 3),
-            "file": str(self.path),
-        }
+        return {"game": self.game_name, "states": len(self.q), "steps": self.steps,
+                "auto_updates": self.auto_updates, "exploration": round(self.epsilon, 3),
+                "file": str(self.path)}
