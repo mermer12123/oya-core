@@ -14,7 +14,7 @@ class Brain:
         stable=int(hashlib.sha256(self.profile.encode("utf-8")).hexdigest()[:8],16)
         self.rng=random.Random(seed if seed is not None else stable)
         self.traits={"curiosity":.72,"patience":.58,"caution":.46}
-        self.q={}; self.visits={}; self.action_visits={}
+        self.q={}; self.visits={}; self.action_visits={}; self.human_action_visits={}
         self.steps=0; self.updates=0; self.reward_total=0.0; self.pending=None
         self.last_rewards=[]; self.mood="meraklı"; self.recent_actions=[]
         self.load()
@@ -25,10 +25,13 @@ class Brain:
     @property
     def curiosity(self): return self.traits["curiosity"]
 
-    def observe(self,state,change=0.0):
-        """Record a human-played visual state without issuing any input."""
+    def observe(self,state,change=0.0,action=None):
+        """Record a human-played visual state and the movement the user chose."""
         seen=self.visits.get(state,0)
         self.visits[state]=seen+1
+        if action in ACTIONS and action != "wait":
+            row=self.human_action_visits.setdefault(state,{})
+            row[action]=row.get(action,0)+1
         self.steps+=1
         self.reward_total+=max(0.0,min(1.0,float(change)))
         if seen==0: self.mood="meraklı"
@@ -56,7 +59,10 @@ class Brain:
             novelty=self.curiosity/math.sqrt(1+state_count)
             global_balance=.42/math.sqrt(1+global_count)
             repetition=.32*self.recent_actions[-3:].count(action)
-            scores[action]=float(row.get(action,0.0))+novelty+global_balance-repetition
+            observed=self.human_action_visits.get(state,{})
+            observed_total=sum(observed.get(a,0) for a in actions)
+            learned_preference=(1.6*observed.get(action,0)/observed_total) if observed_total else 0.0
+            scores[action]=float(row.get(action,0.0))+novelty+global_balance+learned_preference-repetition
         if self.rng.random()<self.epsilon:
             least_used=min(totals.get(a,0) for a in actions)
             candidates=[a for a in actions if totals.get(a,0)<=least_used+2]
@@ -98,9 +104,9 @@ class Brain:
 
     def save(self):
         self.path.parent.mkdir(parents=True,exist_ok=True)
-        data={"version":2,"profile":self.profile,"steps":self.steps,"updates":self.updates,
+        data={"version":3,"profile":self.profile,"steps":self.steps,"updates":self.updates,
               "reward_total":self.reward_total,"q":self.q,"visits":self.visits,
-              "action_visits":self.action_visits,"traits":self.traits,"mood":self.mood,
+              "action_visits":self.action_visits,"human_action_visits":self.human_action_visits,"traits":self.traits,"mood":self.mood,
               "recent_actions":self.recent_actions,"last_rewards":self.last_rewards}
         fd,tmp=tempfile.mkstemp(prefix="oya_",suffix=".tmp",dir=str(self.path.parent))
         try:
@@ -112,15 +118,18 @@ class Brain:
     def load(self):
         try:
             data=json.loads(self.path.read_text(encoding="utf-8"))
-            if data.get("version") not in (1,2): return
+            if data.get("version") not in (1,2,3): return
             self.steps=max(0,int(data.get("steps",0))); self.updates=max(0,int(data.get("updates",0)))
             self.reward_total=float(data.get("reward_total",0.0))
             self.q={str(s):{str(a):float(v) for a,v in row.items() if a in ACTIONS}
                     for s,row in data.get("q",{}).items() if isinstance(row,dict)}
             self.visits={str(s):max(0,int(n)) for s,n in data.get("visits",{}).items()}
-            if data.get("version")==2:
+            if data.get("version") in (2,3):
                 self.action_visits={str(s):{str(a):max(0,int(n)) for a,n in row.items() if a in ACTIONS}
                                     for s,row in data.get("action_visits",{}).items() if isinstance(row,dict)}
+                if data.get("version")==3:
+                    self.human_action_visits={str(s):{str(a):max(0,int(n)) for a,n in row.items() if a in ACTIONS}
+                                              for s,row in data.get("human_action_visits",{}).items() if isinstance(row,dict)}
                 for key in self.traits:
                     self.traits[key]=max(0.0,min(1.0,float(data.get("traits",{}).get(key,self.traits[key]))))
                 self.mood=str(data.get("mood","meraklı"))[:24]
