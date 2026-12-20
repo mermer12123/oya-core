@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import urllib.request
 import urllib.error
+import time
 
 MODEL = "moondream"
 OLLAMA_URL = "http://127.0.0.1:11434"
@@ -34,6 +35,8 @@ def install_model(progress=None):
     return True
 
 def capture_desktop_png():
+    # Give the GUI time to minimize so the screenshot contains the game, not this app.
+    time.sleep(1.0)
     try:
         import mss
         from PIL import Image
