@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, simpledialog
 import threading
 import psutil
 from .detector import find_game_windows
@@ -172,8 +172,18 @@ class OYAGameAI:
         if not self.games_found:
             messagebox.showinfo("Oyun bulunamadı", "Önce OYUN ALGILAMAYI BAŞLAT düğmesine bas ve oyunu algılat.")
             return
+        game = dict(self.games_found[0])
+        if game.get("game") == "Roblox":
+            profile = simpledialog.askstring(
+                "Roblox oyun profili",
+                "Bu Roblox deneyiminin adını yaz. Öğrenme kaydı bu ada özel tutulacak:",
+                parent=self.root,
+            )
+            if not profile or not profile.strip():
+                return
+            game["game"] = profile.strip()[:80]
         try:
-            self.agent.start(self.games_found[0])
+            self.agent.start(game)
             self.play_btn.config(state="disabled")
             self.stop_btn.config(state="normal")
             self.good_btn.config(state="normal")
