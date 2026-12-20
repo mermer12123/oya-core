@@ -22,3 +22,7 @@ The learner is independent of Ollama and does not download or use Moondream or Q
 ## Build
 
 Run `build_windows.bat` on Windows, or use the GitHub Actions workflow to create `OYA_GAME_AI_Setup.exe`.
+
+
+## 0.9.0 — Automatic self-play learning
+The agent no longer waits for manual good/bad feedback. After each bounded action it captures the next screen state, generates an intrinsic exploration reward from state novelty and transition novelty, penalizes unchanged screens, updates Q-values, and persists per-game visit/transition counts. This is self-supervised visual exploration, not semantic understanding of game objectives or proof of winning; reliable success detection still requires game-specific perception.
