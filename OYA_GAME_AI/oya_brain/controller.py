@@ -145,7 +145,8 @@ class Player:
                     f"GÖRSEL DURUM: {after['state']}\\nEKRAN DEĞİŞİMİ: %{change*100:.1f}\\n"
                     f"HAREKET: {action.upper()}\\n"
                     "OYA yalnızca görsel durumları ve keşif deneyimini kaydeder; ateş etme/nişan alma özelliği yoktur.")
-                self.learning(f"Adım: {self.brain.steps} | Hafızadaki durum: {len(self.brain.visits)} | Güncelleme: {self.brain.updates} | Merak: %{self.brain.curiosity*100:.0f} | Ruh hali: {self.brain.mood}")
+                learned_moves=sum(sum(row.values()) for row in self.brain.human_action_visits.values())
+                self.learning(f"Adım: {self.brain.steps} | Hafızadaki durum: {len(self.brain.visits)} | Öğrenilen hareket: {learned_moves} | Güncelleme: {self.brain.updates} | Merak: %{self.brain.curiosity*100:.0f} | Ruh hali: {self.brain.mood}")
                 previous=after
                 if self.mode=="observe": self.stop_event.wait(.35)
             self.status("DURDURULDU — öğrenme kaydedildi")
