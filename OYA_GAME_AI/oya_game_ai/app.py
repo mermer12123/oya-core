@@ -44,7 +44,7 @@ class OYAGameAI:
         names.pack(side="left")
         tk.Label(names, text="OYA GAME AI", fg=TEXT, bg=BG, font=("Segoe UI", 23, "bold")).pack(anchor="w")
         tk.Label(names, text="GÖRSEL OYUN ANALİZİ + Q-LEARNING", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(header, text="VERSION 0.12.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
+        tk.Label(header, text="VERSION 0.12.1", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
 
         panel = tk.Frame(self.root, bg=PANEL, highlightbackground="#303943", highlightthickness=1)
         panel.pack(fill="both", expand=True, padx=24, pady=5)
@@ -86,7 +86,7 @@ class OYAGameAI:
         self.analysis = tk.Text(left, height=8, wrap="word", bg="#090c10", fg=TEXT, insertbackground=TEXT,
             relief="flat", bd=0, font=("Segoe UI", 9), padx=10, pady=9)
         self.analysis.pack(fill="both", expand=True, padx=14, pady=(0, 10))
-        self.analysis.insert("1.0", "OYA BRAIN: Roblox ekranını görsel yapay zekâ ile analiz eder; oyun türünü, görünen amacı ve sahneyi tahmin eder. Ardından normal WASD / çapraz hareket / zıplama girdileriyle önerilen hareketi dener ve Q-learning ile oyun profiline göre öğrenir. İlk kullanımda Moondream görsel modeli indirilebilir.")
+        self.analysis.insert("1.0", "OYA BRAIN: Moondream ekranı gözlemler, Qwen 3.5 oyun türü/hedef/sahneyi değerlendirip sonraki hareketi planlar. OYA normal WASD / çapraz hareket / zıplama girdileriyle dener; Q-learning oyun profiline göre öğrenir. Gerekli yerel modeller eksikse hazırlanır.")
         self.analysis.config(state="disabled")
         self.message = tk.Label(left, text="İzleme kapalı.", fg=MUTED, bg="#101419", justify="left", anchor="w", font=("Segoe UI", 8))
         self.message.pack(fill="x", padx=14, pady=(0, 12))
