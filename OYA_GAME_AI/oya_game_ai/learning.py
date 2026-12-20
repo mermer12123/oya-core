@@ -1,9 +1,11 @@
-"""Tabular Q-learning with automatic intrinsic rewards from screen transitions."""
+"""Tabular Q-learning with bounded exploration and intrinsic screen rewards."""
 from __future__ import annotations
 import json, math, os, random, re, tempfile
 from pathlib import Path
 
-ACTIONS = ("wait", "w", "a", "s", "d", "space")
+# WAIT is deliberately not the default: OYA should physically explore.
+ACTIONS = ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "space", "wait")
+MOVEMENT_ACTIONS = ACTIONS[:-1]
 DEFAULT_ALPHA, DEFAULT_GAMMA = 0.18, 0.92
 
 def encode_screen(image) -> str:
@@ -28,7 +30,7 @@ class QLearningBrain:
 
     @property
     def epsilon(self):
-        return max(0.06, 0.35 * math.exp(-self.steps / 700.0))
+        return max(0.12, 0.40 * math.exp(-self.steps / 900.0))
 
     def values(self, state):
         row = self.q.setdefault(state, {})
@@ -36,11 +38,17 @@ class QLearningBrain:
 
     def choose_action(self, state):
         values = self.values(state)
+        # Keep a small idle chance, but spend exploration on actual controls.
         if self.random.random() < self.epsilon:
-            action = self.random.choice(ACTIONS)
+            action = "wait" if self.random.random() < 0.04 else self.random.choice(MOVEMENT_ACTIONS)
         else:
-            best = max(values.values())
-            action = self.random.choice([a for a in ACTIONS if values[a] == best])
+            movement_best = max(values[a] for a in MOVEMENT_ACTIONS)
+            # WAIT is selected only when it has a clearly better learned value.
+            if values["wait"] > movement_best + 0.15:
+                action = "wait"
+            else:
+                best = movement_best
+                action = self.random.choice([a for a in MOVEMENT_ACTIONS if values[a] == best])
         self.pending = (state, action)
         self.steps += 1
         return action
@@ -77,7 +85,7 @@ class QLearningBrain:
 
     def save(self):
         self.storage_dir.mkdir(parents=True, exist_ok=True)
-        payload = {"version": 2, "game_name": self.game_name, "steps": self.steps,
+        payload = {"version": 3, "game_name": self.game_name, "steps": self.steps,
                    "auto_updates": self.auto_updates, "total_reward": self.total_reward,
                    "q": self.q, "visits": self.visits, "transitions": self.transitions}
         fd, tmp = tempfile.mkstemp(prefix=self.path.name, suffix=".tmp", dir=str(self.storage_dir))
@@ -92,7 +100,7 @@ class QLearningBrain:
     def load(self):
         try:
             p = json.loads(self.path.read_text(encoding="utf-8"))
-            if p.get("version") not in (1, 2):
+            if p.get("version") not in (1, 2, 3):
                 return
             self.steps = max(0, int(p.get("steps", 0)))
             self.auto_updates = max(0, int(p.get("auto_updates", p.get("feedback_count", 0))))
