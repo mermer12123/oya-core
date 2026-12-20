@@ -63,6 +63,14 @@ class Brain:
             observed_total=sum(observed.get(a,0) for a in actions)
             learned_preference=(1.6*observed.get(action,0)/observed_total) if observed_total else 0.0
             scores[action]=float(row.get(action,0.0))+novelty+global_balance+learned_preference-repetition
+        observed=self.human_action_visits.get(state,{})
+        observed_best=max((observed.get(a,0) for a in actions),default=0)
+        if observed_best>0:
+            candidates=[a for a in actions if observed.get(a,0)==observed_best]
+            action=max(candidates,key=lambda a:scores[a])
+            self.pending=(state,action,actions)
+            self.steps+=1
+            return action
         if self.rng.random()<self.epsilon:
             least_used=min(totals.get(a,0) for a in actions)
             candidates=[a for a in actions if totals.get(a,0)<=least_used+2]
