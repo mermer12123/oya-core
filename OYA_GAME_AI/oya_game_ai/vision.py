@@ -7,8 +7,25 @@ PLANNER_MODEL = "qwen3.5:4b"
 MODEL_TIMEOUT = 180
 MAX_IMAGE_SIZE = (800, 450)
 
+def _ollama_executable():
+    exe = shutil.which("ollama")
+    if exe:
+        return exe
+    # Ollama's Windows installer may not have refreshed PATH for this process.
+    candidates = [
+        __import__("os").path.join(__import__("os").environ.get("LOCALAPPDATA", ""), "Programs", "Ollama", "ollama.exe"),
+        r"C:\\Program Files\\Ollama\\ollama.exe",
+        r"C:\\Users\\Public\\Ollama\\ollama.exe",
+    ]
+    return next((p for p in candidates if p and __import__("os").path.isfile(p)), None)
+
 def ollama_installed():
-    return shutil.which("ollama") is not None
+    # Prefer the local API: it also works when Ollama is installed but absent from PATH.
+    try:
+        with urllib.request.urlopen(OLLAMA_URL + "/api/tags", timeout=2):
+            return True
+    except Exception:
+        return _ollama_executable() is not None
 
 def installed_models():
     try:
@@ -18,23 +35,31 @@ def installed_models():
     except Exception:
         return set()
 
+def _has_model(names, wanted):
+    # Ollama reports tags such as "moondream:latest" and "qwen3.5:4b".
+    return wanted in names or (wanted + ":latest") in names
+
 def model_status():
     names = installed_models()
-    return (any(n.split(":")[0] == VISION_MODEL for n in names),
-            any(n.split(":")[0] == PLANNER_MODEL.split(":")[0] and
-                (":" not in PLANNER_MODEL or n.split(":")[-1] == PLANNER_MODEL.split(":")[-1])
-                for n in names))
+    return (_has_model(names, VISION_MODEL),
+            _has_model(names, PLANNER_MODEL))
 
 def model_ready():
     a, b = model_status()
     return a and b
 
 def install_models(progress=None):
-    exe = shutil.which("ollama")
+    # Reuse every model already present. Pull only genuinely missing models.
+    names = installed_models()
+    missing = [model for model in (VISION_MODEL, PLANNER_MODEL)
+               if not _has_model(names, model)]
+    if not missing:
+        return True
+    exe = _ollama_executable()
     if not exe:
-        raise RuntimeError("Ollama bulunamadı. Önce Ollama kurulmalı ve çalıştırılmalı.")
+        raise RuntimeError("Eksik model var ancak Ollama komutu bulunamadı. Ollama'yı açıp tekrar dene.")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    for model in (VISION_MODEL, PLANNER_MODEL):
+    for model in missing:
         if progress: progress(model)
         p = subprocess.run([exe, "pull", model], capture_output=True, text=True,
                            timeout=2400, creationflags=flags)
