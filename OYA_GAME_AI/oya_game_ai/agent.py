@@ -139,20 +139,20 @@ class GameAgent:
                         self.on_status("Görsel analiz başarısız; temel Q-learning hareketiyle devam: " + str(vision_error)[:180])
                     else:
                         game_context = (
-                        "Tür: " + analysis["game_type"] +
-                        "; Amaç: " + analysis["objective"] +
-                        "; Sahne: " + analysis["scene"]
-                    )
-                    preferred_action = analysis["action"]
-                    preferred_uses = 3
+                            "Tür: " + analysis["game_type"] +
+                            "; Amaç: " + analysis["objective"] +
+                            "; Sahne: " + analysis["scene"]
+                        )
+                        preferred_action = analysis["action"]
+                        preferred_uses = 3
                         self.on_observation(
-                            "OYA GAME AI — GÖRSEL OYUN ANALİZİ\n"
-                            f"Oyun türü: {analysis['game_type']}\n"
-                            f"Tahmini amaç: {analysis['objective']}\n"
-                            f"Görülen sahne: {analysis['scene']}\n"
-                            f"Güven: %{analysis['confidence'] * 100:.0f}\n"
+                            "OYA GAME AI — GÖRSEL OYUN ANALİZİ\\n"
+                            f"Oyun türü: {analysis['game_type']}\\n"
+                            f"Tahmini amaç: {analysis['objective']}\\n"
+                            f"Görülen sahne: {analysis['scene']}\\n"
+                            f"Güven: %{analysis['confidence'] * 100:.0f}\\n"
                             f"AI önerisi: {preferred_action.upper()}"
-                    )
+                        )
 
                 state = self._state(capture_window_png(self._hwnd))
                 action = self.brain.choose_action(
