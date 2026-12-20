@@ -98,7 +98,7 @@ def _clean_observation(value):
 
 def _generate(model, prompt, image=None, timeout=MODEL_TIMEOUT, options=None, output_format=None):
     payload = {"model": model, "prompt": prompt, "stream": False,
-               "keep_alive": 0, "think": False,
+               "keep_alive": "2m", "think": False,
                "options": options or {"temperature": 0.1, "num_ctx": 2048, "num_predict": 180}}
     if image: payload["images"] = [image]
     if output_format: payload["format"] = output_format
