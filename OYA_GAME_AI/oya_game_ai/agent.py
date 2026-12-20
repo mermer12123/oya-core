@@ -4,6 +4,7 @@ from PIL import Image
 import pydirectinput
 from .learning import QLearningBrain, encode_screen
 from .screen import capture_window_png
+from .vision import analyze_game_window, ensure_vision_ready
 
 KEYS = {
     "w": ("w",), "a": ("a",), "s": ("s",), "d": ("d",),
@@ -107,17 +108,58 @@ class GameAgent:
         try:
             if not self._hwnd or not self._focus_game(self._hwnd):
                 raise RuntimeError("Roblox penceresi öne getirilemedi. Roblox'u ekranda açık tutup yeniden başlat.")
-            # Roblox chat can retain keyboard focus. Escape closes the chat field
-            # using an ordinary key press before movement begins.
             self.on_status("Roblox penceresi odaklanıyor; sohbet alanı kapatılıyor…")
             pydirectinput.press("esc")
             time.sleep(0.35)
             if self._stop.is_set():
                 return
-            self.on_status("OYA BRAIN AKTİF — yalnızca Roblox görüntüsü izleniyor ve normal tuşlar gönderiliyor")
+
+            vision_available = False
+            try:
+                self.on_status("OYA görsel zekâsı hazırlanıyor…")
+                ensure_vision_ready(progress=lambda message: self.on_status(message))
+                vision_available = True
+            except Exception as vision_error:
+                self.on_status("Görsel model kullanılamadı; temel öğrenme moduna geçiliyor: " + str(vision_error)[:180])
+
+            self.on_status("OYA BRAIN AKTİF — oyun türü ve hedef analizi başlıyor")
+            step = 0
+            preferred_action = None
+            preferred_uses = 0
+            game_context = ""
             while not self._stop.is_set():
                 state = self._state(capture_window_png(self._hwnd))
-                action = self.brain.choose_action(state)
+                if vision_available and step % 6 == 0:
+                    try:
+                        analysis = analyze_game_window(self._hwnd, game_context)
+                        game_context = (
+                            "Tür: " + analysis["game_type"] +
+                            "; Amaç: " + analysis["objective"] +
+                            "; Sahne: " + analysis["scene"]
+                        )
+                        preferred_action = analysis["action"]
+                        preferred_uses = 2
+                        self.on_observation(
+                            "OYA GAME AI — GÖRSEL OYUN ANALİZİ\n"
+                            f"Oyun türü: {analysis['game_type']}\n"
+                            f"Tahmini amaç: {analysis['objective']}\n"
+                            f"Görülen sahne: {analysis['scene']}\n"
+                            f"Güven: %{analysis['confidence'] * 100:.0f}\n"
+                            f"AI önerisi: {preferred_action.upper()}"
+                        )
+                    except Exception as vision_error:
+                        self.on_status("Görsel analiz geçici olarak başarısız; öğrenerek devam ediyor: " + str(vision_error)[:140])
+                        vision_available = False
+
+                state = self._state(capture_window_png(self._hwnd))
+                action = self.brain.choose_action(
+                    state, preferred=preferred_action if preferred_uses > 0 else None
+                )
+                if preferred_uses > 0:
+                    preferred_uses -= 1
+                if preferred_uses == 0:
+                    preferred_action = None
+
                 self._perform(action)
                 if self._stop.is_set():
                     break
@@ -125,19 +167,21 @@ class GameAgent:
                 reward = self.brain.learn_from_play(next_state)
                 self.brain.save()
                 summary = self.brain.summary()
-                self.on_observation(
-                    f"OYA GAME AI — ROBLOX PENCERESİ GÖZLEMLENİYOR\n"
-                    f"Oyun profili: {self.brain.game_name}\n"
-                    f"Seçilen hareket: {action.upper()}\n"
-                    f"Otomatik keşif ödülü: {reward:+.3f}\n"
-                    f"Gözlenen oyun durumu: {next_state[:16]}…"
-                )
+                if step % 6 != 0:
+                    self.on_observation(
+                        f"OYA GAME AI — OYUN İÇİ ÖĞRENME\n"
+                        f"Oyun profili: {self.brain.game_name}\n"
+                        f"Seçilen hareket: {action.upper()}\n"
+                        f"Otomatik keşif ödülü: {reward:+.3f}\n"
+                        f"Gözlenen oyun durumu: {next_state[:16]}…"
+                    )
                 self.on_learning(
                     f"Öğrenilen durum: {summary['states']}  |  "
                     f"Oyun adımı: {summary['steps']}  |  "
                     f"Otomatik öğrenme: {summary['auto_updates']}  |  "
                     f"Keşif: %{summary['exploration'] * 100:.0f}"
                 )
+                step += 1
         except Exception as exc:
             error_status = "DURDU: " + str(exc)
         finally:
