@@ -334,6 +334,19 @@ def test_studio_bridge_roundtrip():
 
 
 
+
+# Chat output cleanup must preserve real answers and never substitute a canned greeting.
+def test_chat_answer_cleanup():
+    from OYA_Core import clean_assistant_response
+
+    assert clean_assistant_response("Xhanger CS2 ile ilgili bir platform.") == "Xhanger CS2 ile ilgili bir platform."
+    assert clean_assistant_response("Thinking Process: internal notes\nFinal Answer: Evet, biliyorum.") == "Evet, biliyorum."
+    assert clean_assistant_response("<think>internal reasoning</think>Merhaba!") == "Merhaba!"
+    assert clean_assistant_response("Thinking Process: only internal reasoning") == ""
+    assert clean_assistant_response("") == ""
+
+
+
 # OYA PRIME initial coordinator: one public identity, hidden specialists.
 def test_oya_prime_task_routing():
     from oya_prime import OyaPrime, PUBLIC_MODEL_NAME
@@ -363,6 +376,7 @@ def main():
     run_test("Internet yokken indirme net hata veriyor (sessiz takilmiyor)", test_offline_download_fails_clearly)
     run_test("Roblox Studio yerel köprü kimlik doğrulama ve komut testi", test_studio_bridge_roundtrip)
     run_test("Roblox Studio yerleşik MCP istemcisi ve araç izin listesi", test_studio_mcp_adapter)
+    run_test("Sohbet cevabı temizleme ve sabit karşılama mesajı tekrarı", test_chat_answer_cleanup)
     run_test("OYA PRIME uzman yönlendirme ve hibrit planlama", test_oya_prime_task_routing)
     test_gpu_fallback_logic()
 
