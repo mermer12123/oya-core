@@ -18,25 +18,28 @@ class Brain:
     @property
     def epsilon(self): return max(.08,.65*math.exp(-self.steps/1800))
 
-    def choose(self,state):
+    def choose(self,state,allowed_actions=None):
+        actions=tuple(allowed_actions or ACTIONS[:-1])
         row=self.q.setdefault(state,{})
         if self.rng.random()<self.epsilon:
-            action=self.rng.choice(ACTIONS[:-1])
+            action=self.rng.choice(actions)
         else:
-            best=max((float(row.get(a,0.0)) for a in ACTIONS[:-1]),default=0.0)
-            action=self.rng.choice([a for a in ACTIONS[:-1] if float(row.get(a,0.0))==best])
-        self.pending=(state,action); self.steps+=1
+            best=max((float(row.get(a,0.0)) for a in actions),default=0.0)
+            action=self.rng.choice([a for a in actions if float(row.get(a,0.0))==best])
+        self.pending=(state,action,actions); self.steps+=1
         return action
 
-    def learn(self,next_state,change,repeated_action=False):
+    def learn(self,next_state,change,repeated_action=False,allowed_actions=None):
         if self.pending is None: return 0.0
-        state,action=self.pending; seen=self.visits.get(next_state,0)
+        state,action,pending_actions=self.pending
+        actions=tuple(allowed_actions or pending_actions)
+        seen=self.visits.get(next_state,0)
         reward=min(.8,.12+change*1.8)/math.sqrt(1+seen)
         if change<.012: reward-=.18
         if repeated_action: reward-=.05
         row=self.q.setdefault(state,{})
         future=self.q.get(next_state,{})
-        next_best=max((float(future.get(a,0.0)) for a in ACTIONS),default=0.0)
+        next_best=max((float(future.get(a,0.0)) for a in actions),default=0.0)
         old=float(row.get(action,0.0))
         row[action]=max(-5.0,min(5.0,old+.16*(reward+.90*next_best-old)))
         self.visits[next_state]=seen+1; self.pending=None
