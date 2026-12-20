@@ -3,7 +3,7 @@ import base64, io, threading, time
 from PIL import Image
 import pydirectinput
 from .learning import QLearningBrain, encode_screen
-from .screen import capture_desktop_png
+from .screen import capture_window_png
 
 KEYS = {
     "w": ("w",), "a": ("a",), "s": ("s",), "d": ("d",),
@@ -61,21 +61,19 @@ class GameAgent:
         if not hwnd:
             return False
         try:
-            import ctypes
-            user32 = ctypes.windll.user32
+            user32 = __import__("ctypes").windll.user32
             user32.ShowWindow(hwnd, 9)
             user32.SetForegroundWindow(hwnd)
-            time.sleep(0.5)
+            time.sleep(0.45)
             return user32.GetForegroundWindow() == hwnd
         except Exception:
             return False
 
     def _perform(self, action):
-        if self._hwnd:
-            import ctypes
-            if ctypes.windll.user32.GetForegroundWindow() != self._hwnd:
-                if not self._focus_game(self._hwnd):
-                    raise RuntimeError("Roblox penceresi odakta değil. Roblox'a tıkla ve OYA'yı yeniden başlat.")
+        import ctypes
+        if self._hwnd and ctypes.windll.user32.GetForegroundWindow() != self._hwnd:
+            if not self._focus_game(self._hwnd):
+                raise RuntimeError("Roblox penceresi odakta değil. Roblox'u öne alıp OYA'yı yeniden başlat.")
         keys = KEYS[action]
         if not keys:
             self._stop.wait(0.12)
@@ -97,25 +95,32 @@ class GameAgent:
         pydirectinput.PAUSE = 0.02
         error_status = None
         try:
-            if self._hwnd and not self._focus_game(self._hwnd):
-                raise RuntimeError("Roblox penceresi öne getirilemedi. Roblox penceresine tıkla ve yeniden başlat.")
-            self.on_status("OYA BRAIN AKTİF — normal klavye girdileri gönderiliyor")
+            if not self._hwnd or not self._focus_game(self._hwnd):
+                raise RuntimeError("Roblox penceresi öne getirilemedi. Roblox'u ekranda açık tutup yeniden başlat.")
+            # Roblox chat can retain keyboard focus. Escape closes the chat field
+            # using an ordinary key press before movement begins.
+            self.on_status("Roblox penceresi odaklanıyor; sohbet alanı kapatılıyor…")
+            pydirectinput.press("esc")
+            time.sleep(0.35)
+            if self._stop.is_set():
+                return
+            self.on_status("OYA BRAIN AKTİF — yalnızca Roblox görüntüsü izleniyor ve normal tuşlar gönderiliyor")
             while not self._stop.is_set():
-                state = self._state(capture_desktop_png())
+                state = self._state(capture_window_png(self._hwnd))
                 action = self.brain.choose_action(state)
                 self._perform(action)
                 if self._stop.is_set():
                     break
-                next_state = self._state(capture_desktop_png())
+                next_state = self._state(capture_window_png(self._hwnd))
                 reward = self.brain.learn_from_play(next_state)
                 self.brain.save()
                 summary = self.brain.summary()
                 self.on_observation(
-                    f"OYA GAME AI — GİRDİ GÖNDERİLİYOR\\n"
-                    f"Oyun profili: {self.brain.game_name}\\n"
-                    f"Seçilen hareket: {action.upper()}\\n"
-                    f"Otomatik keşif ödülü: {reward:+.3f}\\n"
-                    f"Gözlenen ekran durumu: {next_state[:16]}…"
+                    f"OYA GAME AI — ROBLOX PENCERESİ GÖZLEMLENİYOR\n"
+                    f"Oyun profili: {self.brain.game_name}\n"
+                    f"Seçilen hareket: {action.upper()}\n"
+                    f"Otomatik keşif ödülü: {reward:+.3f}\n"
+                    f"Gözlenen oyun durumu: {next_state[:16]}…"
                 )
                 self.on_learning(
                     f"Öğrenilen durum: {summary['states']}  |  "
