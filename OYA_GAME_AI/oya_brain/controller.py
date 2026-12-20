@@ -21,6 +21,7 @@ class Player:
         self.genre_callback=genre_callback or (lambda _s:None)
         self.stop_event=threading.Event(); self.thread=None; self.hwnd=0; self.brain=None
         self.genre="unknown"; self.confidence=0.0; self.genre_reason=""; self.mode="observe"
+        self._pressed=set(); self._input_lock=threading.Lock(); self._last_input=None; self._input_listener=None
     @property
     def running(self):
         return self.thread is not None and self.thread.is_alive() and not self.stop_event.is_set()
@@ -49,6 +50,50 @@ class Player:
     def _frame(self):
         raw=base64.b64decode(capture_window_png(self.hwnd))
         with Image.open(io.BytesIO(raw)) as image: return inspect_frame(image.copy())
+    def _foreground_is_game(self):
+        try:
+            import ctypes
+            return int(ctypes.windll.user32.GetForegroundWindow()) == self.hwnd
+        except Exception:
+            return False
+    def _movement_from_keys(self,keys):
+        vertical="w" if "w" in keys else ("s" if "s" in keys else "")
+        horizontal="a" if "a" in keys else ("d" if "d" in keys else "")
+        combo=vertical+horizontal
+        if combo in ("wa","wd","sa","sd"): return combo
+        if vertical: return vertical
+        if horizontal: return horizontal
+        if "space" in keys: return "space"
+        return None
+    def _start_input_observer(self):
+        from pynput import keyboard
+        names={keyboard.Key.space:"space"}
+        def key_name(key):
+            if key in names: return names[key]
+            value=getattr(key,"char",None)
+            return value.lower() if value and value.lower() in ("w","a","s","d") else None
+        def on_press(key):
+            name=key_name(key)
+            if name and self._foreground_is_game():
+                with self._input_lock:
+                    self._pressed.add(name)
+                    action=self._movement_from_keys(self._pressed)
+                    if action: self._last_input=(action,time.monotonic())
+        def on_release(key):
+            name=key_name(key)
+            if name:
+                with self._input_lock: self._pressed.discard(name)
+        self._input_listener=keyboard.Listener(on_press=on_press,on_release=on_release)
+        self._input_listener.daemon=True
+        self._input_listener.start()
+    def _take_observed_action(self):
+        with self._input_lock:
+            action=self._movement_from_keys(self._pressed)
+            if action: return action
+            recent=self._last_input
+            self._last_input=None
+        if recent and time.monotonic()-recent[1] <= .8: return recent[0]
+        return None
     def _act(self,action):
         if action.startswith("look_"):
             dx,dy={"look_left":(-65,0),"look_right":(65,0),"look_up":(0,-45),"look_down":(0,45)}[action]
@@ -67,6 +112,7 @@ class Player:
         pydirectinput.PAUSE=.02; previous_action=None; recent_actions=[]
         try:
             if not self._focus(): raise RuntimeError("Oyun penceresi odaklanamadı. Oyunu öne alıp tekrar başlat.")
+            if self.mode=="observe": self._start_input_observer()
             previous=self._frame()
             self.genre,self.confidence,self.genre_reason=classify_game(self.game_title,previous)
             self.genre_callback(f"{GENRES[self.genre]}  |  Güven: %{self.confidence*100:.0f}")
@@ -78,8 +124,9 @@ class Player:
             while not self.stop_event.is_set():
                 current=self._frame(); change=visual_change(previous,current)
                 if self.mode=="observe":
-                    self.brain.observe(current["state"],change)
-                    action="SENİN KONTROLÜNDE"
+                    observed_action=self._take_observed_action()
+                    self.brain.observe(current["state"],change,observed_action)
+                    action=f"SENİN KONTROLÜNDE ({observed_action.upper()})" if observed_action else "SENİN KONTROLÜNDE — HAREKET BEKLENİYOR"
                     after=current
                 else:
                     avoid=set()
@@ -104,5 +151,11 @@ class Player:
             self.status("DURDURULDU — öğrenme kaydedildi")
         except Exception as exc: self.status("DURDU: "+str(exc))
         finally:
+            if self._input_listener:
+                try: self._input_listener.stop()
+                except Exception: pass
+                self._input_listener=None
+            with self._input_lock:
+                self._pressed.clear(); self._last_input=None
             self._release()
             if self.brain: self.brain.save()
