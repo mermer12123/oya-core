@@ -104,9 +104,13 @@ class GameAgent:
 
                 next_encoded = capture_desktop_png()
                 next_state = self._state_from_capture(next_encoded)
-                feedback = self._feedback or "neutral"
-                self.brain.reward(feedback, next_state)
-                self.brain.save()
+                feedback = self._feedback
+                if feedback is not None:
+                    self.brain.reward(feedback, next_state)
+                    self.brain.save()
+                else:
+                    # Do not invent a reward when the outcome is unknown.
+                    self.brain.pending = None
                 summary = self.brain.summary()
                 self.on_learning(
                     f"Öğrenilen durum: {summary['states']}  |  Deneyim: {summary['steps']}  |  "
