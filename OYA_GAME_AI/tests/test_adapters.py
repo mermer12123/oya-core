@@ -10,9 +10,9 @@ class AdapterTests(unittest.TestCase):
 class OYABrainControllerTests(unittest.TestCase):
     def test_controller_actions_are_bounded(self):
         from oya_game_ai.agent import KEYS
-        self.assertEqual(set(KEYS), {"wait", "w", "a", "s", "d", "space"})
-        self.assertIsNone(KEYS["wait"])
-        self.assertEqual(KEYS["space"], "space")
+        self.assertEqual(set(KEYS), {"wait", "w", "a", "s", "d", "wa", "wd", "sa", "sd", "space"})
+        self.assertEqual(KEYS["wait"], ())
+        self.assertEqual(KEYS["space"], ("space",))
 
     def test_agent_starts_in_stopped_state_without_manual_feedback_api(self):
         from oya_game_ai.agent import GameAgent
