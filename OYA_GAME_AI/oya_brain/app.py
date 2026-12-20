@@ -1,0 +1,74 @@
+"""Turkish desktop interface for OYA BRAIN 1.0."""
+import tkinter as tk
+from tkinter import messagebox
+import psutil
+from oya_game_ai.detector import find_game_windows
+from .controller import Player
+
+BG="#0b0d10"; PANEL="#171b21"; RED="#ff3038"; TEXT="#f4f5f7"; MUTED="#9ba4af"; GREEN="#32cf78"
+
+class App:
+    def __init__(self,root):
+        self.root=root; root.title("OYA BRAIN 1.0"); root.geometry("900x650"); root.minsize(760,560); root.configure(bg=BG)
+        self.games=[]; self.player=Player(self._status,self._observe,self._learn); self._ui(); self._refresh(); self._hotkey()
+    def _ui(self):
+        head=tk.Frame(self.root,bg=BG); head.pack(fill="x",padx=24,pady=18)
+        tk.Label(head,text="◉",fg=RED,bg=BG,font=("Segoe UI",30,"bold")).pack(side="left",padx=(0,12))
+        tk.Label(head,text="OYA BRAIN 1.0",fg=TEXT,bg=BG,font=("Segoe UI",23,"bold")).pack(side="left")
+        tk.Label(head,text="KENDİ GÖRSEL ALGORİTMASI  •  KENDİ ÖĞRENMESİ",fg=MUTED,bg=BG,font=("Segoe UI",8,"bold")).pack(side="right",anchor="s")
+        panel=tk.Frame(self.root,bg=PANEL,highlightbackground="#303943",highlightthickness=1); panel.pack(fill="both",expand=True,padx=22,pady=5)
+        bar=tk.Frame(panel,bg=PANEL); bar.pack(fill="x",padx=16,pady=14)
+        self.status_label=tk.Label(bar,text="● HAZIR",fg=GREEN,bg=PANEL,font=("Segoe UI",10,"bold")); self.status_label.pack(side="left")
+        tk.Button(bar,text="OYUNLARI TARA",command=self.scan,bg="#303943",fg=TEXT,relief="flat",padx=12,pady=8).pack(side="right",padx=4)
+        self.start_btn=tk.Button(bar,text="OYNAMAYA BAŞLA",command=self.start,bg=RED,fg="white",relief="flat",padx=14,pady=8,font=("Segoe UI",9,"bold")); self.start_btn.pack(side="right",padx=4)
+        self.stop_btn=tk.Button(bar,text="DURDUR (F8)",command=self.stop,bg="#303943",fg=TEXT,relief="flat",padx=12,pady=8,state="disabled"); self.stop_btn.pack(side="right",padx=4)
+        body=tk.Frame(panel,bg=PANEL); body.pack(fill="both",expand=True,padx=16,pady=(0,16))
+        left=tk.Frame(body,bg="#101419"); left.pack(side="left",fill="both",expand=True,padx=(0,8))
+        right=tk.Frame(body,bg="#101419",width=230); right.pack(side="right",fill="y"); right.pack_propagate(False)
+        tk.Label(left,text="BULUNAN OYUN PENCERELERİ",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=10)
+        self.list=tk.Listbox(left,bg="#090c10",fg=TEXT,selectbackground="#5b2028",relief="flat",font=("Segoe UI",10),height=4); self.list.pack(fill="x",padx=12)
+        tk.Label(left,text="OYA'NIN GÖZLEMİ",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(14,6))
+        self.log=tk.Text(left,bg="#090c10",fg=TEXT,insertbackground=TEXT,relief="flat",wrap="word",font=("Segoe UI",9),height=12); self.log.pack(fill="both",expand=True,padx=12,pady=(0,12))
+        self.log.insert("1.0","OYA BRAIN hazır. Oyunları tara ve bir pencere seç.\n\nHazır dil modeli kullanmaz. Ekrandan kendi sayısal görsel özelliklerini çıkarır; Q-learning ile hareket sonuçlarını kaydeder. Bu ilk sürüm oyun hedeflerini insan gibi anlamaz."); self.log.config(state="disabled")
+        tk.Label(right,text="ÖĞRENME DURUMU",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(14,8))
+        self.learn_label=tk.Label(right,text="Henüz oturum yok.",fg=GREEN,bg="#101419",justify="left",wraplength=200,font=("Segoe UI",9)); self.learn_label.pack(anchor="w",padx=12)
+        tk.Label(right,text="SİSTEM",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(20,8))
+        self.sys=tk.Label(right,text="CPU: —\nRAM: —",fg=MUTED,bg="#101419",justify="left",font=("Segoe UI",9)); self.sys.pack(anchor="w",padx=12)
+        tk.Label(right,text="Normal WASD / çapraz hareket / zıplama girdileri. F8 acil durdurma. Yalnızca görünür ekran ve normal tuş girdisi kullanılır.",fg=MUTED,bg="#101419",justify="left",wraplength=200,font=("Segoe UI",8)).pack(anchor="w",padx=12,pady=(20,8))
+    def _set_log(self,value):
+        self.log.config(state="normal"); self.log.delete("1.0",tk.END); self.log.insert("1.0",value); self.log.config(state="disabled")
+    def _status(self,value):
+        self.root.after(0,lambda:self.status_label.config(text="● "+value[:100],fg=GREEN if "aktif" in value.lower() or "hazır" in value.lower() else MUTED))
+    def _observe(self,value): self.root.after(0,lambda:self._set_log(value))
+    def _learn(self,value): self.root.after(0,lambda:self.learn_label.config(text=value))
+    def scan(self):
+        try:
+            self.games=find_game_windows(); self.list.delete(0,tk.END)
+            for g in self.games: self.list.insert(tk.END,f"{g['game']} — {g['title']}")
+            if not self.games: self.list.insert(tk.END,"Oyun bulunamadı. Roblox'u açıp tekrar tara.")
+        except Exception as exc: messagebox.showerror("Tarama hatası",str(exc))
+    def start(self):
+        if self.player.running: return
+        if not self.games: self.scan()
+        if not self.games: return
+        selected=self.list.curselection(); game=self.games[selected[0] if selected else 0]
+        try:
+            self.player.start(game); self.start_btn.config(state="disabled"); self.stop_btn.config(state="normal")
+        except Exception as exc: messagebox.showerror("Başlatılamadı",str(exc))
+    def stop(self):
+        self.player.stop(); self.start_btn.config(state="normal"); self.stop_btn.config(state="disabled")
+    def _hotkey(self):
+        try:
+            from pynput import keyboard
+            listener=keyboard.Listener(on_press=lambda key:self.root.after(0,self.stop) if key==keyboard.Key.f8 else None)
+            listener.daemon=True; listener.start()
+        except Exception: pass
+    def _refresh(self):
+        try: self.sys.config(text=f"CPU: {psutil.cpu_percent()}%\nRAM: {psutil.virtual_memory().percent}%")
+        except Exception: pass
+        self.root.after(2500,self._refresh)
+
+def main():
+    root=tk.Tk(); app=App(root)
+    root.protocol("WM_DELETE_WINDOW",lambda:(app.stop(),root.destroy()))
+    root.mainloop()
