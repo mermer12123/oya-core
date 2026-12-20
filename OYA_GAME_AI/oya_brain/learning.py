@@ -16,10 +16,12 @@ class Brain:
         self.load()
 
     @property
-    def epsilon(self): return max(.08,.65*math.exp(-self.steps/1800))
+    def epsilon(self): return max(.06,.45*math.exp(-self.steps/900))
 
-    def choose(self,state,allowed_actions=None):
+    def choose(self,state,allowed_actions=None,avoid_actions=()):
         actions=tuple(allowed_actions or ACTIONS[:-1])
+        preferred=tuple(a for a in actions if a not in set(avoid_actions))
+        if preferred: actions=preferred
         row=self.q.setdefault(state,{})
         if self.rng.random()<self.epsilon:
             action=self.rng.choice(actions)
@@ -34,14 +36,15 @@ class Brain:
         state,action,pending_actions=self.pending
         actions=tuple(allowed_actions or pending_actions)
         seen=self.visits.get(next_state,0)
-        reward=min(.8,.12+change*1.8)/math.sqrt(1+seen)
-        if change<.012: reward-=.18
-        if repeated_action: reward-=.05
+        # Screen movement is only a weak exploration signal, never treated as success.
+        reward=min(.14,change*.20)/math.sqrt(1+seen)
+        if change<.012: reward-=.08
+        if repeated_action: reward-=.12
         row=self.q.setdefault(state,{})
         future=self.q.get(next_state,{})
         next_best=max((float(future.get(a,0.0)) for a in actions),default=0.0)
         old=float(row.get(action,0.0))
-        row[action]=max(-5.0,min(5.0,old+.16*(reward+.90*next_best-old)))
+        row[action]=max(-5.0,min(5.0,old+.12*(reward+.88*next_best-old)))
         self.visits[next_state]=seen+1; self.pending=None
         self.updates+=1; self.reward_total+=reward
         return reward
