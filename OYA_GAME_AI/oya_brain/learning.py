@@ -20,7 +20,7 @@ class Brain:
         self.load()
 
     @property
-    def epsilon(self): return max(.06,.45*math.exp(-self.steps/900))
+    def epsilon(self): return max(.12,.42*math.exp(-self.steps/1800))
 
     @property
     def curiosity(self): return self.traits["curiosity"]
@@ -28,18 +28,28 @@ class Brain:
     def choose(self,state,allowed_actions=None,avoid_actions=()):
         actions=tuple(allowed_actions or ACTIONS[:-1])
         blocked=set(avoid_actions)
+        # Do not let the policy idle repeatedly while movement choices exist.
+        if "wait" in actions and len(actions)>1 and self.steps % 5 != 4:
+            blocked.add("wait")
         preferred=tuple(a for a in actions if a not in blocked)
         if preferred: actions=preferred
         row=self.q.setdefault(state,{})
-        # Curiosity favours actions with fewer past trials in this visual state.
+        totals={}
+        for action_row in self.action_visits.values():
+            for name,count in action_row.items():
+                totals[name]=totals.get(name,0)+count
         scores={}
         for action in actions:
-            count=self.action_visits.get(state,{}).get(action,0)
-            novelty=self.curiosity/math.sqrt(1+count)
-            repetition=.10 if self.recent_actions[-2:].count(action) else 0.0
-            scores[action]=float(row.get(action,0.0))+novelty-repetition
+            state_count=self.action_visits.get(state,{}).get(action,0)
+            global_count=totals.get(action,0)
+            novelty=self.curiosity/math.sqrt(1+state_count)
+            global_balance=.42/math.sqrt(1+global_count)
+            repetition=.32*self.recent_actions[-3:].count(action)
+            scores[action]=float(row.get(action,0.0))+novelty+global_balance-repetition
         if self.rng.random()<self.epsilon:
-            action=self.rng.choice(actions)
+            least_used=min(totals.get(a,0) for a in actions)
+            candidates=[a for a in actions if totals.get(a,0)<=least_used+2]
+            action=self.rng.choice(candidates or list(actions))
         else:
             best=max(scores.values(),default=0.0)
             action=self.rng.choice([a for a in actions if scores[a]>=best-1e-9])
@@ -52,7 +62,6 @@ class Brain:
         state,action,pending_actions=self.pending
         actions=tuple(allowed_actions or pending_actions)
         seen=self.visits.get(next_state,0)
-        # A new visual state is a small exploration signal, not proof of game success.
         novelty_bonus=(.055*self.curiosity)/math.sqrt(1+seen)
         reward=min(.14,max(0.0,change)*.20)/math.sqrt(1+seen)+novelty_bonus
         if change<.012: reward-=.055
