@@ -14,11 +14,12 @@ class OYABrainControllerTests(unittest.TestCase):
         self.assertIsNone(KEYS["wait"])
         self.assertEqual(KEYS["space"], "space")
 
-    def test_feedback_accepts_only_known_outcomes(self):
+    def test_agent_starts_in_stopped_state_without_manual_feedback_api(self):
         from oya_game_ai.agent import GameAgent
         agent = GameAgent()
-        self.assertFalse(agent.give_feedback("unknown"))
-        self.assertFalse(agent.give_feedback("good"))
+        self.assertFalse(agent.running)
+        self.assertIsNone(agent.brain)
+        self.assertFalse(hasattr(agent, "give_feedback"))
 
 
 if __name__ == "__main__":
