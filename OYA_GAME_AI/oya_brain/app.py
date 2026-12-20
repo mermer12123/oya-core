@@ -10,7 +10,7 @@ BG="#0b0d10"; PANEL="#171b21"; RED="#ff3038"; TEXT="#f4f5f7"; MUTED="#9ba4af"; G
 class App:
     def __init__(self,root):
         self.root=root; root.title("OYA BRAIN — BloxStrike"); root.geometry("900x680"); root.minsize(760,580); root.configure(bg=BG)
-        self.games=[]; self.player=Player(self._status,self._observe,self._learn,self._genre); self._ui(); self._refresh(); self._hotkey()
+        self.games=[]; self.player=Player(self._status,self._observe,self._learn,self._genre); self.learning_mode=False; self._ui(); self._refresh(); self._hotkey()
     def _ui(self):
         head=tk.Frame(self.root,bg=BG); head.pack(fill="x",padx=24,pady=18)
         tk.Label(head,text="◉",fg=RED,bg=BG,font=("Segoe UI",30,"bold")).pack(side="left",padx=(0,12))
@@ -20,7 +20,8 @@ class App:
         bar=tk.Frame(panel,bg=PANEL); bar.pack(fill="x",padx=16,pady=14)
         self.status_label=tk.Label(bar,text="● HAZIR",fg=GREEN,bg=PANEL,font=("Segoe UI",10,"bold")); self.status_label.pack(side="left")
         tk.Button(bar,text="OYUNLARI TARA",command=self.scan,bg="#303943",fg=TEXT,relief="flat",padx=12,pady=8).pack(side="right",padx=4)
-        self.start_btn=tk.Button(bar,text="OYNAMAYA BAŞLA",command=self.start,bg=RED,fg="white",relief="flat",padx=14,pady=8,font=("Segoe UI",9,"bold")); self.start_btn.pack(side="right",padx=4)
+        self.learn_btn=tk.Button(bar,text="ÖĞREN",command=self.toggle_learning,bg=RED,fg="white",relief="flat",padx=14,pady=8,font=("Segoe UI",9,"bold")); self.learn_btn.pack(side="right",padx=4)
+        self.play_btn=tk.Button(bar,text="OYA İLE OYNA",command=self.play,bg="#8d2730",fg="white",relief="flat",padx=14,pady=8,font=("Segoe UI",9,"bold")); self.play_btn.pack(side="right",padx=4)
         self.stop_btn=tk.Button(bar,text="DURDUR (F8)",command=self.stop,bg="#303943",fg=TEXT,relief="flat",padx=12,pady=8,state="disabled"); self.stop_btn.pack(side="right",padx=4)
         body=tk.Frame(panel,bg=PANEL); body.pack(fill="both",expand=True,padx=16,pady=(0,16))
         left=tk.Frame(body,bg="#101419"); left.pack(side="left",fill="both",expand=True,padx=(0,8))
@@ -50,16 +51,34 @@ class App:
             for g in self.games: self.list.insert(tk.END,f"{g['game']} — {g['title']}")
             if not self.games: self.list.insert(tk.END,"Oyun bulunamadı. Roblox'u açıp tekrar tara.")
         except Exception as exc: messagebox.showerror("Tarama hatası",str(exc))
-    def start(self):
-        if self.player.running: return
+    def _selected_game(self):
         if not self.games: self.scan()
-        if not self.games: return
-        selected=self.list.curselection(); game=self.games[selected[0] if selected else 0]
+        if not self.games: return None
+        selected=self.list.curselection()
+        return self.games[selected[0] if selected else 0]
+    def toggle_learning(self):
+        if self.learning_mode:
+            self.stop(); return
+        if self.player.running: return
+        game=self._selected_game()
+        if not game: return
         try:
-            self.player.start(game); self.start_btn.config(state="disabled"); self.stop_btn.config(state="normal")
+            self.player.start_learning(game); self.learning_mode=True
+            self.learn_btn.config(text="KAYDET",state="normal")
+            self.play_btn.config(state="disabled"); self.stop_btn.config(state="normal")
+        except Exception as exc: messagebox.showerror("Öğrenme başlatılamadı",str(exc))
+    def play(self):
+        if self.player.running: return
+        game=self._selected_game()
+        if not game: return
+        try:
+            self.player.start_play(game); self.learn_btn.config(state="disabled")
+            self.play_btn.config(state="disabled"); self.stop_btn.config(state="normal")
         except Exception as exc: messagebox.showerror("Başlatılamadı",str(exc))
     def stop(self):
-        self.player.stop(); self.start_btn.config(state="normal"); self.stop_btn.config(state="disabled")
+        self.player.stop(); self.learning_mode=False
+        self.learn_btn.config(text="ÖĞREN",state="normal")
+        self.play_btn.config(state="normal"); self.stop_btn.config(state="disabled")
     def _hotkey(self):
         try:
             from pynput import keyboard
