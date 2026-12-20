@@ -8,6 +8,7 @@ from .learning import encode_screen
 from PIL import Image
 import base64, io
 from .agent import GameAgent
+from .roblox import detect_roblox_experience
 
 BG = "#0b0d10"
 PANEL = "#171b21"
@@ -170,14 +171,25 @@ class OYAGameAI:
             return
         game = dict(self.games_found[0])
         if game.get("game") == "Roblox":
-            profile = simpledialog.askstring(
-                "Roblox oyun profili",
-                "Bu Roblox deneyiminin adını yaz. Öğrenme kaydı bu ada özel tutulacak:",
-                parent=self.root,
-            )
-            if not profile or not profile.strip():
-                return
-            game["game"] = profile.strip()[:80]
+            experience = detect_roblox_experience()
+            if experience:
+                game["game"] = experience["profile"]
+                game["place_id"] = experience["place_id"]
+                game["experience_name"] = experience["name"]
+                shown_name = experience["name"] or "Başlık günlük dosyasında bulunamadı"
+                self.message.config(
+                    text=f"Roblox deneyimi algılandı: {shown_name}  |  Place ID: {experience['place_id']}"
+                )
+            else:
+                profile = simpledialog.askstring(
+                    "Roblox oyunu otomatik bulunamadı",
+                    "Son Roblox günlüğünde deneyim kimliği bulunamadı. "
+                    "Roblox'ta oyunun tamamen açıldığını kontrol et veya profil adını yaz:",
+                    parent=self.root,
+                )
+                if not profile or not profile.strip():
+                    return
+                game["game"] = profile.strip()[:80]
         try:
             self.agent.start(game)
             self.play_btn.config(state="disabled")
