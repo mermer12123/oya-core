@@ -9,12 +9,12 @@ BG="#0b0d10"; PANEL="#171b21"; RED="#ff3038"; TEXT="#f4f5f7"; MUTED="#9ba4af"; G
 
 class App:
     def __init__(self,root):
-        self.root=root; root.title("OYA BRAIN 1.1"); root.geometry("900x680"); root.minsize(760,580); root.configure(bg=BG)
+        self.root=root; root.title("OYA BRAIN — BloxStrike"); root.geometry("900x680"); root.minsize(760,580); root.configure(bg=BG)
         self.games=[]; self.player=Player(self._status,self._observe,self._learn,self._genre); self._ui(); self._refresh(); self._hotkey()
     def _ui(self):
         head=tk.Frame(self.root,bg=BG); head.pack(fill="x",padx=24,pady=18)
         tk.Label(head,text="◉",fg=RED,bg=BG,font=("Segoe UI",30,"bold")).pack(side="left",padx=(0,12))
-        tk.Label(head,text="OYA BRAIN 1.1",fg=TEXT,bg=BG,font=("Segoe UI",23,"bold")).pack(side="left")
+        tk.Label(head,text="OYA BRAIN • BLOXSTRIKE",fg=TEXT,bg=BG,font=("Segoe UI",23,"bold")).pack(side="left")
         tk.Label(head,text="KENDİ GÖRSEL ALGORİTMASI  •  KENDİ ÖĞRENMESİ",fg=MUTED,bg=BG,font=("Segoe UI",8,"bold")).pack(side="right",anchor="s")
         panel=tk.Frame(self.root,bg=PANEL,highlightbackground="#303943",highlightthickness=1); panel.pack(fill="both",expand=True,padx=22,pady=5)
         bar=tk.Frame(panel,bg=PANEL); bar.pack(fill="x",padx=16,pady=14)
@@ -31,12 +31,12 @@ class App:
         self.genre_label=tk.Label(left,text="Henüz analiz yapılmadı.",fg=GREEN,bg="#090c10",justify="left",anchor="w",wraplength=560,font=("Segoe UI",10)); self.genre_label.pack(fill="x",padx=12,pady=(0,8))
         tk.Label(left,text="OYA'NIN GÖZLEMİ",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(8,6))
         self.log=tk.Text(left,bg="#090c10",fg=TEXT,insertbackground=TEXT,relief="flat",wrap="word",font=("Segoe UI",9),height=12); self.log.pack(fill="both",expand=True,padx=12,pady=(0,12))
-        self.log.insert("1.0","OYA BRAIN hazır. Oyunları tara ve bir pencere seç.\n\nOYA, pencere başlığı ve kendi basit görsel ipuçlarıyla oyun türünü tahmin eder; türe göre hareket seçeneklerini değiştirir. Güven düşükse Belirsiz olarak kalır. Oyun hedeflerini henüz insan gibi anlamaz."); self.log.config(state="disabled")
+        self.log.insert("1.0","BloxStrike için OYA BRAIN hazır. Roblox'ta BloxStrike'ı aç, oyun penceresini seç ve başlat.\n\nBu sürüm BloxStrike FPS profiline kilitlidir. Normal WASD, çapraz hareket, zıplama ve küçük kamera taramalarıyla dener; gördüğü ekran değişimlerini hafızasına kaydeder. Skor, rakip veya galibiyet bilgisini henüz güvenilir biçimde okuyamaz."); self.log.config(state="disabled")
         tk.Label(right,text="ÖĞRENME DURUMU",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(14,8))
         self.learn_label=tk.Label(right,text="Henüz oturum yok.",fg=GREEN,bg="#101419",justify="left",wraplength=200,font=("Segoe UI",9)); self.learn_label.pack(anchor="w",padx=12)
         tk.Label(right,text="SİSTEM",fg=TEXT,bg="#101419",font=("Segoe UI",10,"bold")).pack(anchor="w",padx=12,pady=(20,8))
         self.sys=tk.Label(right,text="CPU: —\nRAM: —",fg=MUTED,bg="#101419",justify="left",font=("Segoe UI",9)); self.sys.pack(anchor="w",padx=12)
-        tk.Label(right,text="Normal WASD / çapraz hareket / zıplama girdileri. F8 acil durdurma. Yalnızca görünür ekran ve normal tuş girdisi kullanılır.",fg=MUTED,bg="#101419",justify="left",wraplength=200,font=("Segoe UI",8)).pack(anchor="w",padx=12,pady=(20,8))
+        tk.Label(right,text="BloxStrike FPS: WASD / çapraz hareket / zıplama / küçük kamera taramaları. F8 acil durdurma. Ekran görüntüsü ve normal klavye/fare girdisi dışında yöntem kullanmaz.",fg=MUTED,bg="#101419",justify="left",wraplength=200,font=("Segoe UI",8)).pack(anchor="w",padx=12,pady=(20,8))
     def _set_log(self,value):
         self.log.config(state="normal"); self.log.delete("1.0",tk.END); self.log.insert("1.0",value); self.log.config(state="disabled")
     def _status(self,value):
