@@ -2,7 +2,7 @@
 #define AppVersion "1.0.0"
 #define AppExe "OYA_GAME_AI.exe"
 [Setup]
-AppId={{4B2DA8C1-9E19-4C3C-9E62-1E5F7A13D101}
+AppId={{A3B9E9A2-5C74-4B2A-9F17-3E6D4C8A1B50}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=OYA
