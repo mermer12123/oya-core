@@ -1,54 +1,45 @@
-import tempfile
-import unittest
-from pathlib import Path
+import tempfile, unittest
 from PIL import Image
-
 from oya_game_ai.learning import QLearningBrain, encode_screen, ACTIONS
 
-
 class LearningTests(unittest.TestCase):
-    def test_screen_encoder_is_compact_and_repeatable(self):
+    def test_encoder(self):
         image = Image.new("RGB", (64, 48), (128, 128, 128))
-        state = encode_screen(image)
-        self.assertEqual(len(state), 48)
-        self.assertEqual(state, encode_screen(image))
+        self.assertEqual(len(encode_screen(image)), 48)
+        self.assertEqual(encode_screen(image), encode_screen(image))
 
-    def test_action_is_in_allowlist(self):
+    def test_action_allowlist(self):
         with tempfile.TemporaryDirectory() as folder:
-            brain = QLearningBrain("TestGame", folder, seed=4)
-            self.assertIn(brain.choose_action("state-a"), ACTIONS)
+            self.assertIn(QLearningBrain("Test", folder, seed=2).choose_action("s"), ACTIONS)
 
-    def test_positive_feedback_increases_action_value(self):
+    def test_automatic_reward_without_feedback(self):
         with tempfile.TemporaryDirectory() as folder:
-            brain = QLearningBrain("TestGame", folder, seed=1)
+            brain = QLearningBrain("Test", folder, seed=2)
             brain.pending = ("state-a", "w")
-            before = brain.values("state-a")["w"]
-            self.assertTrue(brain.reward("good", "state-b"))
-            self.assertGreater(brain.values("state-a")["w"], before)
+            self.assertGreater(brain.learn_from_play("state-b"), 0)
+            self.assertEqual(brain.auto_updates, 1)
+            self.assertIsNone(brain.pending)
 
-    def test_negative_feedback_decreases_action_value(self):
+    def test_stagnation_penalty(self):
         with tempfile.TemporaryDirectory() as folder:
-            brain = QLearningBrain("TestGame", folder, seed=1)
-            brain.pending = ("state-a", "a")
-            self.assertTrue(brain.reward("bad", "state-b"))
-            self.assertLess(brain.values("state-a")["a"], 0)
+            brain = QLearningBrain("Test", folder, seed=2)
+            brain.pending = ("same", "wait")
+            self.assertLess(brain.learn_from_play("same"), 0)
 
-    def test_learning_persists_per_game(self):
+    def test_persistent_per_game_learning(self):
         with tempfile.TemporaryDirectory() as folder:
             first = QLearningBrain("Roblox Obby", folder, seed=1)
             first.pending = ("state-a", "space")
-            first.reward("good", "state-b")
+            first.learn_from_play("state-b")
             first.save()
             second = QLearningBrain("Roblox Obby", folder, seed=2)
             self.assertEqual(second.values("state-a")["space"], first.values("state-a")["space"])
-            self.assertEqual(second.feedback_count, 1)
+            self.assertEqual(second.auto_updates, 1)
+            self.assertIn("state-b", second.visits)
 
-    def test_games_have_separate_files(self):
+    def test_games_separate(self):
         with tempfile.TemporaryDirectory() as folder:
-            a = QLearningBrain("Game A", folder)
-            b = QLearningBrain("Game B", folder)
-            self.assertNotEqual(a.path, b.path)
-
+            self.assertNotEqual(QLearningBrain("Game A", folder).path, QLearningBrain("Game B", folder).path)
 
 if __name__ == "__main__":
     unittest.main()
