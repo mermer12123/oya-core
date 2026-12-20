@@ -8,9 +8,9 @@ from .game_type import classify_game, GENRES, STRATEGIES
 from oya_game_ai.screen import capture_window_png
 
 KEYS={"w":("w",),"a":("a",),"s":("s",),"d":("d",),"wa":("w","a"),"wd":("w","d"),
-      "sa":("s","a"),"sd":("s","d"),"space":("space",),"wait":()}
+      "sa":("s","a"),"sd":("s","d"),"space":("space",),"look_left":(),"look_right":(),"look_up":(),"look_down":(),"wait":()}
 OPPOSITES={"a":{"d","wd","sd"},"d":{"a","wa","sa"},
-           "wa":{"d","wd"},"wd":{"a","wa"},"sa":{"d","sd"},"sd":{"a","sa"}}
+           "wa":{"d","wd"},"wd":{"a","wa"},"sa":{"d","sd"},"sd":{"a","sa"},"look_left":{"look_right"},"look_right":{"look_left"},"look_up":{"look_down"},"look_down":{"look_up"}}
 
 class Player:
     def __init__(self,status=None,observation=None,learning=None,genre_callback=None):
@@ -27,8 +27,8 @@ class Player:
         if self.running: return
         self.hwnd=int(game.get("hwnd",0))
         if not self.hwnd: raise RuntimeError("Oyun penceresi seçilemedi.")
-        self.brain=Brain(game.get("game") or game.get("title") or "Roblox")
-        self.game_title=game.get("title") or game.get("game") or "Roblox"
+        self.brain=Brain("BloxStrike")
+        self.game_title="BloxStrike"
         self.stop_event.clear(); self.thread=threading.Thread(target=self._run,daemon=True); self.thread.start()
     def stop(self):
         self.stop_event.set(); self._release(); self.status("Durduruluyor…")
