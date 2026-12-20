@@ -87,7 +87,7 @@ class Player:
                     f"TÜR TAHMİNİ: {self.genre_reason}\nGÖRSEL DURUM: {after['state']}\n"
                     f"HAREKET: {action.upper()}\nEKRAN DEĞİŞİMİ: %{change*100:.1f}\n"
                     f"ÖĞRENME ÖDÜLÜ: {reward:+.3f}\n"
-                    "Not: Benzer ekranları hatırlar; ekran değişimini başarı saymaz. Oyun hedefini henüz kendiliğinden anlayamaz.")
+                    "Not: BloxStrike FPS profili; normal WASD, zıplama ve küçük kamera taramaları kullanır. Ekran değişimi tek başına başarı sayılmaz; skor/öldürme/galibiyet henüz okunmaz.")
                 self.learning(f"Adım: {self.brain.steps}  |  Güncelleme: {self.brain.updates}  |  "
                               f"Keşif: %{self.brain.epsilon*100:.0f}  |  Durum: {len(self.brain.q)}")
                 self.status("OYA BRAIN aktif — F8 veya DURDUR ile durdur")
