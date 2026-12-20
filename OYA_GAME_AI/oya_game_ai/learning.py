@@ -36,23 +36,22 @@ class QLearningBrain:
         row = self.q.setdefault(state, {})
         return {a: float(row.get(a, 0.0)) for a in ACTIONS}
 
-    def choose_action(self, state, preferred=None):
+    def choose_action(self, state, preferred=None, avoid=()):
         values = self.values(state)
-        if preferred in ACTIONS:
+        avoided = set(avoid or ())
+        candidates = [a for a in MOVEMENT_ACTIONS if a not in avoided]
+        if not candidates:
+            candidates = list(MOVEMENT_ACTIONS)
+        if preferred in ACTIONS and preferred not in avoided:
             self.pending = (state, preferred)
             self.steps += 1
             return preferred
-        # Keep a small idle chance, but spend exploration on actual controls.
+        # Explore varied controls; never get trapped repeating the exact same action.
         if self.random.random() < self.epsilon:
-            action = "wait" if self.random.random() < 0.04 else self.random.choice(MOVEMENT_ACTIONS)
+            action = self.random.choice(candidates)
         else:
-            movement_best = max(values[a] for a in MOVEMENT_ACTIONS)
-            # WAIT is selected only when it has a clearly better learned value.
-            if values["wait"] > movement_best + 0.15:
-                action = "wait"
-            else:
-                best = movement_best
-                action = self.random.choice([a for a in MOVEMENT_ACTIONS if values[a] == best])
+            best = max(values[a] for a in candidates)
+            action = self.random.choice([a for a in candidates if values[a] == best])
         self.pending = (state, action)
         self.steps += 1
         return action
