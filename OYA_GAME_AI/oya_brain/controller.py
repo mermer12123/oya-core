@@ -1,4 +1,4 @@
-"""Normal keyboard control and screen observation for a selected visible game window."""
+"""Normal keyboard and mouse control plus screen observation for a selected visible game window."""
 import base64,io,threading,time
 from PIL import Image
 import pydirectinput
@@ -8,9 +8,10 @@ from .game_type import classify_game, GENRES, STRATEGIES
 from oya_game_ai.screen import capture_window_png
 
 KEYS={"w":("w",),"a":("a",),"s":("s",),"d":("d",),"wa":("w","a"),"wd":("w","d"),
-      "sa":("s","a"),"sd":("s","d"),"space":("space",),"look_left":(),"look_right":(),"look_up":(),"look_down":(),"wait":()}
+      "sa":("s","a"),"sd":("s","d"),"space":("space",),"look_left":(),"look_right":(),"look_up":(),"look_down":(),"fire":(),"wait":()}
 OPPOSITES={"a":{"d","wd","sd"},"d":{"a","wa","sa"},
-           "wa":{"d","wd"},"wd":{"a","wa"},"sa":{"d","sd"},"sd":{"a","sa"},"look_left":{"look_right"},"look_right":{"look_left"},"look_up":{"look_down"},"look_down":{"look_up"}}
+           "wa":{"d","wd"},"wd":{"a","wa"},"sa":{"d","sd"},"sd":{"a","sa"},
+           "look_left":{"look_right"},"look_right":{"look_left"},"look_up":{"look_down"},"look_down":{"look_up"}}
 
 class Player:
     def __init__(self,status=None,observation=None,learning=None,genre_callback=None):
@@ -20,6 +21,7 @@ class Player:
         self.genre_callback=genre_callback or (lambda _s:None)
         self.stop_event=threading.Event(); self.thread=None; self.hwnd=0; self.brain=None
         self.genre="unknown"; self.confidence=0.0; self.genre_reason=""
+        self.last_fire=0.0
     @property
     def running(self):
         return self.thread is not None and self.thread.is_alive() and not self.stop_event.is_set()
@@ -48,6 +50,13 @@ class Player:
         raw=base64.b64decode(capture_window_png(self.hwnd))
         with Image.open(io.BytesIO(raw)) as image: return inspect_frame(image.copy())
     def _act(self,action):
+        if action=="fire":
+            now=time.monotonic()
+            if now-self.last_fire>=0.65:
+                pydirectinput.click()
+                self.last_fire=now
+            self.stop_event.wait(.12)
+            return
         if action.startswith("look_"):
             dx,dy={"look_left":(-65,0),"look_right":(65,0),"look_up":(0,-45),"look_down":(0,45)}[action]
             pydirectinput.moveRel(dx,dy,duration=.16)
@@ -71,7 +80,7 @@ class Player:
             self.genre,self.confidence,self.genre_reason=classify_game(self.game_title,first)
             self.genre_callback(f"{GENRES[self.genre]}  |  Güven: %{self.confidence*100:.0f}")
             allowed=STRATEGIES[self.genre]
-            self.status("OYA BRAIN 1.3 çalışıyor — BloxStrike kişiliği ve deneyim hafızası")
+            self.status("OYA BRAIN 1.4 çalışıyor — hareket, keşif, hafıza ve temel ateş eylemi")
             while not self.stop_event.is_set():
                 current=self._frame()
                 avoid=set()
@@ -92,7 +101,7 @@ class Player:
                     f"TÜR TAHMİNİ: {self.genre_reason}\nGÖRSEL DURUM: {after['state']}\n"
                     f"HAREKET: {action.upper()}\nEKRAN DEĞİŞİMİ: %{change*100:.1f}\n"
                     f"ÖĞRENME ÖDÜLÜ: {reward:+.3f}\n"
-                    "Not: BloxStrike için keşif, hafıza, merak ve değişen davranışlar. Duygu ifadeleri simülasyondur; ekran değişimi başarı kanıtı değildir. Skor/galibiyet henüz okunmaz.")
+                    "Not: Ateş eylemi normal sol tıklamadır; mevcut sürüm düşmanları henüz görsel olarak ayırt etmez. Skor/galibiyet henüz okunmaz.")
                 self.learning(f"Adım: {self.brain.steps} | Güncelleme: {self.brain.updates} | Merak: %{self.brain.curiosity*100:.0f} | Ruh hali: {self.brain.mood}")
                 self.status("OYA BRAIN aktif — F8 veya DURDUR ile durdur")
         except Exception as exc: self.status("DURDU: "+str(exc))
