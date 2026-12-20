@@ -70,8 +70,9 @@ class GameAgent:
         self.on_status("Durduruluyor…")
 
     def _loop(self, game):
-        import pyautogui
+        pyautogui = None
         try:
+            import pyautogui
             pyautogui.FAILSAFE = True
             pyautogui.PAUSE = 0.05
             try:
