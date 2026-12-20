@@ -25,16 +25,17 @@ halidir. Degisiklikler (OYA_Setup.exe gereksinimleri icin):
 """
 import sys, json, sqlite3, traceback, urllib.request, urllib.error, urllib.parse, shutil, os, secrets
 from studio_mcp import StudioMCP as StudioBridge
+from oya_prime import OyaPrime
 from pathlib import Path
 from datetime import datetime
 
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QFont, QIcon
+from PySide6.QtGui import QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QTextEdit, QLineEdit, QFileDialog, QComboBox, QFrame,
     QMessageBox, QProgressBar, QDialog, QDialogButtonBox, QGroupBox,
-    QStackedWidget, QCheckBox
+    QStackedWidget, QCheckBox, QSplashScreen
 )
 
 APP_NAME = "OYA Core"
@@ -348,11 +349,23 @@ class StudioAgentWorker(QThread):
         self.bridge = bridge
 
     def _parse_action(self, raw):
-        text = raw.strip()
+        """Parse a tool action, while allowing a genuine no-tool final answer."""
+        text = (raw or "").strip()
+        if not text:
+            raise ValueError("Model boş yanıt döndürdü.")
+        # Some local instruct models wrap the required JSON in a code fence
+        # or add a short preamble. Extract the outermost JSON object first.
         start, end = text.find("{"), text.rfind("}")
-        if start < 0 or end <= start:
-            raise ValueError("Model bir Studio aracı çağrısı üretmedi. İsteğini daha açık yaz.")
-        return json.loads(text[start:end + 1])
+        if start >= 0 and end > start:
+            try:
+                action = json.loads(text[start:end + 1])
+                if isinstance(action, dict):
+                    return action
+            except json.JSONDecodeError:
+                pass
+        # A request such as "no tools; only say TAMAM" is a valid final
+        # response, not a failed tool call. Never execute guessed actions.
+        return {"action": "final", "message": text}
 
     def _tool_brief(self):
         # Keep every permitted tool, but omit verbose prose from MCP schemas.
@@ -546,6 +559,7 @@ class OYAWindow(QMainWindow):
             self.config["studio_token"] = secrets.token_urlsafe(32)
             save_config(self.config)
         self.studio_bridge = StudioBridge(backup_dir=USER_DIR / "studio_backups")
+        self.prime = OyaPrime()
         self.studio_worker = None
         self.worker = None
         self.download_worker = None
@@ -554,30 +568,30 @@ class OYAWindow(QMainWindow):
         self.resize(1120, 760)
         self.setMinimumSize(850, 600)
         self.setStyleSheet("""
-            QWidget { background: #101116; color: #eeeeef; font-family: 'Segoe UI'; font-size: 10pt; }
-            QLabel#eyebrow { color: #cba45a; font-size: 8pt; font-weight: 700; letter-spacing: 1.5px; }
-            QLabel#pageTitle { color: #f3f0e9; font-size: 24pt; font-weight: 700; }
-            QLabel#modelStatus { color: #c9c6bd; font-size: 9pt; padding: 10px; background: #1d1e25; border: 1px solid #30313a; border-radius: 9px; }
-            QLabel#status { color: #aaaab2; padding: 4px; }
-            QLabel#cardValue { color: #f0d49a; font-size: 17pt; font-weight: 700; }
-            QFrame#hero { background: #211e18; border: 1px solid #59482a; border-radius: 16px; }
-            QFrame#statCard, QFrame#panel { background: #191a21; border: 1px solid #2d2e37; border-radius: 13px; }
-            QPushButton#nav { text-align: left; background: transparent; border: 1px solid transparent; color: #c6c5ca; padding: 12px 13px; border-radius: 9px; }
-            QPushButton#nav:hover { background: #22232b; border-color: #383944; color: #ffffff; }
-            QPushButton#nav[active="true"] { background: #30291d; border: 1px solid #735b30; color: #f0d49a; font-weight: 700; }
-            QPushButton#quick { text-align: left; background: #22232b; border: 1px solid #343640; padding: 10px 12px; }
-            QTextEdit#chatView { background: #15161c; border: 1px solid #2b2d36; border-radius: 12px; padding: 16px; }
-            QFrame#sidebar { background: #17181e; border-right: 1px solid #2a2b32; }
-            QLabel#brand { color: #e7bd68; font-size: 25pt; font-weight: 700; letter-spacing: 2px; }
-            QLabel#sub { color: #999ba5; font-size: 9pt; }
-            QPushButton { background: #252630; border: 1px solid #383944; border-radius: 9px; padding: 10px 14px; }
-            QPushButton:hover { border: 1px solid #d4a94f; background: #30313b; }
-            QPushButton#gold { background: #c99b43; color: #17130b; font-weight: 700; border: 0; }
-            QPushButton#gold:hover { background: #e0b85f; }
-            QTextEdit, QLineEdit, QComboBox { background: #1b1c23; border: 1px solid #343640; border-radius: 9px; padding: 10px; selection-background-color: #9d762f; }
-            QComboBox QAbstractItemView { background: #1b1c23; selection-background-color: #725522; }
-            QProgressBar { border: 0; background: #282a32; border-radius: 4px; height: 7px; text-align: center; }
-            QProgressBar::chunk { background: #d5aa53; border-radius: 4px; }
+            QWidget { background: #0b0d12; color: #eef0f5; font-family: 'Segoe UI'; font-size: 10pt; }
+            QLabel#eyebrow { color: #ff5267; font-size: 8pt; font-weight: 700; letter-spacing: 1.6px; }
+            QLabel#pageTitle { color: #f5f6fa; font-size: 24pt; font-weight: 700; }
+            QLabel#modelStatus { color: #c6cad4; font-size: 9pt; padding: 10px; background: #171a22; border: 1px solid #303541; border-radius: 9px; }
+            QLabel#status { color: #a5aab6; padding: 4px; }
+            QLabel#cardValue { color: #ff6477; font-size: 17pt; font-weight: 700; }
+            QFrame#hero { background: #1b1118; border: 1px solid #6e2637; border-radius: 16px; }
+            QFrame#statCard, QFrame#panel { background: #14171e; border: 1px solid #292e39; border-radius: 13px; }
+            QPushButton#nav { text-align: left; background: transparent; border: 1px solid transparent; color: #c5c9d3; padding: 12px 13px; border-radius: 9px; }
+            QPushButton#nav:hover { background: #1c2029; border-color: #373e4b; color: #ffffff; }
+            QPushButton#nav[active="true"] { background: #321720; border: 1px solid #873044; color: #ff8796; font-weight: 700; }
+            QPushButton#quick { text-align: left; background: #1b1f28; border: 1px solid #333a47; padding: 10px 12px; }
+            QTextEdit#chatView { background: #10141b; border: 1px solid #2b303b; border-radius: 12px; padding: 16px; }
+            QFrame#sidebar { background: #10131a; border-right: 1px solid #252a34; }
+            QLabel#brand { color: #f5f6fa; font-size: 21pt; font-weight: 800; letter-spacing: 2px; }
+            QLabel#sub { color: #9299a8; font-size: 9pt; }
+            QPushButton { background: #1c2029; border: 1px solid #343b48; border-radius: 9px; padding: 10px 14px; }
+            QPushButton:hover { border: 1px solid #e3435b; background: #29202a; }
+            QPushButton#gold { background: #e8324e; color: #ffffff; font-weight: 700; border: 0; }
+            QPushButton#gold:hover { background: #ff5267; }
+            QTextEdit, QLineEdit, QComboBox { background: #171a22; border: 1px solid #343b48; border-radius: 9px; padding: 10px; selection-background-color: #a82d43; }
+            QComboBox QAbstractItemView { background: #171a22; selection-background-color: #7e2638; }
+            QProgressBar { border: 0; background: #292e39; border-radius: 4px; height: 7px; text-align: center; }
+            QProgressBar::chunk { background: #f0445d; border-radius: 4px; }
         """)
         icon_path = ASSET_DIR / "oya_icon.ico"
         if icon_path.exists():
@@ -594,17 +608,27 @@ class OYAWindow(QMainWindow):
 
         side = QFrame(); side.setObjectName("sidebar"); side.setFixedWidth(252)
         sl = QVBoxLayout(side); sl.setContentsMargins(20, 26, 20, 20); sl.setSpacing(10)
-        brand = QLabel("OYA"); brand.setObjectName("brand")
-        sub = QLabel("CORE 2.0  /  LOCAL INTELLIGENCE"); sub.setObjectName("sub")
-        sl.addWidget(brand); sl.addWidget(sub); sl.addSpacing(28)
+        brand_row = QHBoxLayout(); brand_row.setSpacing(12)
+        self.brand_logo = QLabel()
+        logo_path = ASSET_DIR / "oya_logo.png"
+        if logo_path.is_file():
+            pixmap = QPixmap(str(logo_path))
+            self.brand_logo.setPixmap(pixmap.scaled(58, 58, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.brand_logo.setFixedSize(58, 58)
+        brand_text = QVBoxLayout(); brand_text.setSpacing(0)
+        brand = QLabel("OYA CORE"); brand.setObjectName("brand")
+        sub = QLabel("Daha Akıllı. Daha Güçlü."); sub.setObjectName("sub")
+        brand_text.addWidget(brand); brand_text.addWidget(sub)
+        brand_row.addWidget(self.brand_logo); brand_row.addLayout(brand_text, 1)
+        sl.addLayout(brand_row); sl.addSpacing(28)
         section = QLabel("ÇALIŞMA ALANI"); section.setObjectName("sub"); sl.addWidget(section)
-        for key, label in (("home", "⌂   Genel Bakış"), ("chat", "✦   Yeni Sohbet"), ("memory", "▤   Proje Hafızası")):
+        for key, label in (("home", "⌂   Genel Bakış"), ("chat", "✦   Yeni Sohbet"), ("memory", "▤   Sohbet Geçmişi")):
             btn = QPushButton(label); btn.setObjectName("nav"); btn.setCursor(Qt.PointingHandCursor)
             btn.clicked.connect(lambda checked=False, page=key: self.show_page(page))
             self.nav_buttons[key] = btn; sl.addWidget(btn)
         sl.addSpacing(18)
         section2 = QLabel("SİSTEM"); section2.setObjectName("sub"); sl.addWidget(section2)
-        self.model_btn = QPushButton("◈   Model Merkezi"); self.model_btn.setObjectName("nav")
+        self.model_btn = QPushButton("⚙   Model ve Ayarlar"); self.model_btn.setObjectName("nav")
         self.model_btn.clicked.connect(self.open_settings); sl.addWidget(self.model_btn)
         self.studio_btn = QPushButton("▣   Roblox Studio"); self.studio_btn.setObjectName("nav")
         self.studio_btn.clicked.connect(lambda: self.show_page("studio")); sl.addWidget(self.studio_btn)
@@ -614,7 +638,7 @@ class OYAWindow(QMainWindow):
         status_title = QLabel("MODEL DURUMU"); status_title.setObjectName("sub"); sl.addWidget(status_title)
         self.model_status = QLabel("Modeller kontrol ediliyor...")
         self.model_status.setWordWrap(True); self.model_status.setObjectName("modelStatus"); sl.addWidget(self.model_status)
-        foot = QLabel("PRIVATE  •  LOCAL  •  YOURS"); foot.setObjectName("sub"); sl.addWidget(foot)
+        foot = QLabel("OYA CORE  •  PRIVATE  •  LOCAL"); foot.setObjectName("sub"); sl.addWidget(foot)
         outer.addWidget(side)
 
         self.pages = QStackedWidget(); outer.addWidget(self.pages, 1)
@@ -650,9 +674,9 @@ class OYAWindow(QMainWindow):
             "Yerel yapay zekâ çalışma alanın. Modellerin ve sohbetlerin bu bilgisayarda tutulur.")
         hero = QFrame(); hero.setObjectName("hero")
         hl = QVBoxLayout(hero); hl.setContentsMargins(24, 22, 24, 22); hl.setSpacing(10)
-        tag = QLabel("AUTONOMOUS WORKSPACE"); tag.setObjectName("eyebrow")
+        tag = QLabel("DAHA AKILLI. DAHA GÜÇLÜ."); tag.setObjectName("eyebrow")
         headline = QLabel("Fikirlerini projeye dönüştür.")
-        headline.setStyleSheet("font-size:22pt;font-weight:700;color:#f3e7ce;")
+        headline.setStyleSheet("font-size:22pt;font-weight:700;color:#f5f6fa;")
         copy = QLabel("Sohbet et, kod geliştir ve çalışmalarını tek bir yerel merkezden yönet.")
         copy.setObjectName("sub"); copy.setWordWrap(True)
         start = QPushButton("Yeni sohbet başlat   →"); start.setObjectName("gold")
@@ -670,7 +694,7 @@ class OYAWindow(QMainWindow):
         ql = QVBoxLayout(quick); ql.setContentsMargins(20, 18, 20, 18)
         qtitle = QLabel("HIZLI ERİŞİM"); qtitle.setObjectName("eyebrow"); ql.addWidget(qtitle)
         for label, callback in (("Sohbete geç", lambda: self.show_page("chat")),
-                                ("Proje hafızasını aç", lambda: self.show_page("memory")),
+                                ("Sohbet geçmişini aç", lambda: self.show_page("memory")),
                                 ("Modelleri yönet", self.open_settings)):
             btn = QPushButton(label); btn.setObjectName("quick"); btn.clicked.connect(callback); ql.addWidget(btn)
         lower.addWidget(quick, 1)
@@ -986,11 +1010,12 @@ class OYAWindow(QMainWindow):
             return
         self.input.clear(); self.append_message("Sen", prompt); save_message("user", prompt)
         mode = self.mode.currentText()
-        key = choose_model(prompt, mode) + "_model"
+        plan = self.prime.plan(prompt, mode=mode)
+        key = plan.expert + "_model"
         path = self.config.get(key, "")
         label = "Roblox-Coder / Kodlama" if key == "coding_model" else "Genel sohbet"
         history = recent_history(12)[:-1]
-        self.send_btn.setEnabled(False); self.status.setText("Istek hazirlaniyor...")
+        self.send_btn.setEnabled(False); self.status.setText("OYA CORE 1.0 isteği hazırlıyor...")
         self.worker = InferenceWorker(prompt, history, path, self.config, label)
         self.worker.status.connect(self.status.setText)
         self.worker.finished_text.connect(self.on_answer)
@@ -1017,7 +1042,7 @@ class OYAWindow(QMainWindow):
     def on_answer(self, answer, model_label):
         self.append_message("OYA", answer); save_message("assistant", answer)
         self.speak_answer(answer)
-        self.status.setText(f"Yanit tamamlandi \u2022 {model_label}")
+        self.status.setText("Yanıt tamamlandı • OYA CORE 1.0")
         self.send_btn.setEnabled(True); self.input.setFocus()
 
     def on_error(self, error):
@@ -1051,11 +1076,25 @@ def main():
             pass
     sys.excepthook = excepthook
 
-    icon_path = APP_DIR / "assets" / "oya_icon.ico"
+    icon_path = ASSET_DIR / "oya_icon.ico"
     if icon_path.exists():
         app.setWindowIcon(QIcon(str(icon_path)))
 
-    window = OYAWindow(); window.show()
+    splash = None
+    logo_path = ASSET_DIR / "oya_logo.png"
+    if logo_path.exists():
+        logo_pixmap = QPixmap(str(logo_path))
+        if not logo_pixmap.isNull():
+            splash = QSplashScreen(logo_pixmap.scaled(360, 360, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            splash.showMessage("OYA CORE  •  Daha Akıllı. Daha Güçlü.",
+                               Qt.AlignHCenter | Qt.AlignBottom, Qt.white)
+            splash.show()
+            app.processEvents()
+
+    window = OYAWindow()
+    if splash is not None:
+        splash.finish(window)
+    window.show()
     sys.exit(app.exec())
 
 

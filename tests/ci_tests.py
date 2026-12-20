@@ -164,6 +164,9 @@ def test_app_opens_and_chat_ui_present():
         "w = m.OYAWindow();"
         "assert w.windowTitle().startswith('OYA Core'), w.windowTitle();"
         "assert w.chat is not None and w.input is not None and w.send_btn is not None;"
+        "assert (m.ASSET_DIR / 'oya_logo.png').is_file();"
+        "assert w.brand_logo.pixmap() is not None and not w.brand_logo.pixmap().isNull();"
+        "assert '#e8324e' in w.styleSheet();"
         "w.append_message('Sen','test mesaji');"
         "assert 'test mesaji' in w.chat.toPlainText();"
         "w.close(); print('GUI_OK')"
@@ -281,6 +284,15 @@ def test_studio_mcp_adapter():
     assert "screen_capture" in ALLOWED_TOOLS
     assert "publish_place" not in ALLOWED_TOOLS
 
+    # A plain-text response is valid when the user explicitly requested no
+    # Studio action (for example, a simple acknowledgement).
+    from OYA_Core import StudioAgentWorker
+    class FakeBridge:
+        tools = []
+    worker = StudioAgentWorker("Yalnızca TAMAM yaz.", "unused", {}, FakeBridge())
+    parsed = worker._parse_action("TAMAM")
+    assert parsed == {"action": "final", "message": "TAMAM"}, parsed
+
 # 8) Roblox Studio local bridge: authenticated queue roundtrip ----------------
 def test_studio_bridge_roundtrip():
     import json
@@ -321,6 +333,26 @@ def test_studio_bridge_roundtrip():
         bridge.stop()
 
 
+
+# OYA PRIME initial coordinator: one public identity, hidden specialists.
+def test_oya_prime_task_routing():
+    from oya_prime import OyaPrime, PUBLIC_MODEL_NAME
+
+    prime = OyaPrime()
+    assert PUBLIC_MODEL_NAME == "OYA CORE 1.0"
+    assert prime.plan("Merhaba").expert == "general"
+    studio = prime.plan("Workspace icindeki scriptleri incele")
+    assert studio.expert == "roblox" and studio.use_studio_tools
+    forced = prime.plan("Merhaba", mode="studio")
+    assert forced.expert == "roblox"
+    offline = prime.plan("Guncel Roblox API dokumantasyonu", online_available=False)
+    assert not offline.needs_web_research
+    online = prime.plan("Guncel Roblox API dokumantasyonu", online_available=True)
+    assert online.needs_web_research
+    called = []
+    answer = prime.run("Merhaba", {"general": lambda p: called.append(p) or "OK"})
+    assert answer == "OK" and called == ["Merhaba"]
+
 def main():
     run_test("Config kaydet/yukle", test_config_roundtrip)
     run_test("Donanim profili, eski config guncellemesi ve Studio prompt sikistirma", test_performance_profile_and_studio_prompt_compaction)
@@ -331,6 +363,7 @@ def main():
     run_test("Internet yokken indirme net hata veriyor (sessiz takilmiyor)", test_offline_download_fails_clearly)
     run_test("Roblox Studio yerel köprü kimlik doğrulama ve komut testi", test_studio_bridge_roundtrip)
     run_test("Roblox Studio yerleşik MCP istemcisi ve araç izin listesi", test_studio_mcp_adapter)
+    run_test("OYA PRIME uzman yönlendirme ve hibrit planlama", test_oya_prime_task_routing)
     test_gpu_fallback_logic()
 
     print("\n==================== SONUC OZETI ====================")
