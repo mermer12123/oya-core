@@ -36,8 +36,12 @@ class QLearningBrain:
         row = self.q.setdefault(state, {})
         return {a: float(row.get(a, 0.0)) for a in ACTIONS}
 
-    def choose_action(self, state):
+    def choose_action(self, state, preferred=None):
         values = self.values(state)
+        if preferred in ACTIONS:
+            self.pending = (state, preferred)
+            self.steps += 1
+            return preferred
         # Keep a small idle chance, but spend exploration on actual controls.
         if self.random.random() < self.epsilon:
             action = "wait" if self.random.random() < 0.04 else self.random.choice(MOVEMENT_ACTIONS)
