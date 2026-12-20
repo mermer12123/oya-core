@@ -93,9 +93,7 @@ class Player:
                     f"HAREKET: {action.upper()}\nEKRAN DEĞİŞİMİ: %{change*100:.1f}\n"
                     f"ÖĞRENME ÖDÜLÜ: {reward:+.3f}\n"
                     "Not: BloxStrike için keşif, hafıza, merak ve değişen davranışlar. Duygu ifadeleri simülasyondur; ekran değişimi başarı kanıtı değildir. Skor/galibiyet henüz okunmaz.")
-                self.learning(f"Adım: {self.brain.steps}  |  Güncelleme: {self.brain.updates}  |  "
-                              f"Keşif: %{self.brain.epsilon*100:.0f}  |  Durum: {len(self.brain.q)}\\n"
-                              f"Kişilik: Merak %{self.brain.curiosity*100:.0f}  |  Ruh hali: {self.brain.mood}")
+                self.learning(f"Adım: {self.brain.steps} | Güncelleme: {self.brain.updates} | Merak: %{self.brain.curiosity*100:.0f} | Ruh hali: {self.brain.mood}")
                 self.status("OYA BRAIN aktif — F8 veya DURDUR ile durdur")
         except Exception as exc: self.status("DURDU: "+str(exc))
         finally:
