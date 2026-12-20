@@ -80,7 +80,7 @@ class Player:
             self.genre,self.confidence,self.genre_reason=classify_game(self.game_title,first)
             self.genre_callback(f"{GENRES[self.genre]}  |  Güven: %{self.confidence*100:.0f}")
             allowed=STRATEGIES[self.genre]
-            self.status("OYA BRAIN 1.4 çalışıyor — hareket, keşif, hafıza ve temel ateş eylemi")
+            self.status("OYA BRAIN 1.5 — ekran analizi, renk sinyalleri, hareket ve öğrenme")
             while not self.stop_event.is_set():
                 current=self._frame()
                 avoid=set()
@@ -96,12 +96,16 @@ class Player:
                 self.brain.save(); previous_action=action
                 recent_actions.append(action)
                 if len(recent_actions)>3: recent_actions.pop(0)
+                red=after.get("red_signal",0); blue=after.get("blue_signal",0)
+                color_note=f"KIRMIZI RENK SİNYALİ: {red}/192 | MAVİ RENK SİNYALİ: {blue}/192"
                 self.observation(
                     f"ALGILANAN OYUN TÜRÜ: {GENRES[self.genre]} (%{self.confidence*100:.0f})\n"
                     f"TÜR TAHMİNİ: {self.genre_reason}\nGÖRSEL DURUM: {after['state']}\n"
+                    f"{color_note}\n"
                     f"HAREKET: {action.upper()}\nEKRAN DEĞİŞİMİ: %{change*100:.1f}\n"
                     f"ÖĞRENME ÖDÜLÜ: {reward:+.3f}\n"
-                    "Not: Ateş eylemi normal sol tıklamadır; mevcut sürüm düşmanları henüz görsel olarak ayırt etmez. Skor/galibiyet henüz okunmaz.")
+                    "Not: Renk sinyalleri yalnızca ekrandaki kırmızı/mavi piksellerin kaba sayımıdır; oyuncu veya takım kimliği olarak yorumlanmaz. "
+                    "Otomatik hedef seçimi ve nişan alma henüz yoktur.")
                 self.learning(f"Adım: {self.brain.steps} | Güncelleme: {self.brain.updates} | Merak: %{self.brain.curiosity*100:.0f} | Ruh hali: {self.brain.mood}")
                 self.status("OYA BRAIN aktif — F8 veya DURDUR ile durdur")
         except Exception as exc: self.status("DURDU: "+str(exc))
