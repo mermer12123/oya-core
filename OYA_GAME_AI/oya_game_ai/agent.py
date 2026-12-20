@@ -8,7 +8,7 @@ from PIL import Image
 import pyautogui
 
 from .learning import QLearningBrain, encode_screen
-from .vision import capture_desktop_png
+from .screen import capture_desktop_png
 
 KEYS = {"w": "w", "a": "a", "s": "s", "d": "d", "space": "space", "wait": None}
 ACTION_MS = 180
