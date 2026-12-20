@@ -71,7 +71,7 @@ class OYAGameAI:
         self.games.pack(fill="x", padx=14, pady=(0, 8))
         actions = tk.Frame(left, bg="#101419")
         actions.pack(fill="x", padx=14, pady=(0, 8))
-        self.install_btn = tk.Button(actions, text="İKİ MODELİ KUR", command=self.install_clicked,
+        self.install_btn = tk.Button(actions, text="EKSİK MODELLERİ KUR", command=self.install_clicked,
             bg="#303943", fg=TEXT, relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
         self.install_btn.pack(side="left")
         self.analyze_btn = tk.Button(actions, text="EKRANI ANALİZ ET", command=self.analyze_clicked,
@@ -143,7 +143,7 @@ class OYAGameAI:
             return
         self.busy = True
         self.install_btn.config(state="disabled")
-        self.set_analysis("Moondream ve Qwen 3.5 4B sırayla indiriliyor. İlk kurulumda internet gerekir.")
+        self.set_analysis("Kurulu modeller korunur. Yalnızca eksik olan model indirilir; mevcut Ollama kurulumu kullanılır.")
         self.message.config(text="Modeller indiriliyor…")
         def worker():
             try:
@@ -167,7 +167,7 @@ class OYAGameAI:
             return
         vision, planner = model_status()
         if not (vision and planner):
-            messagebox.showinfo("Modeller gerekli", "Önce İKİ MODELİ KUR düğmesine bas.")
+            messagebox.showinfo("Modeller gerekli", "Eksik modeller varsa EKSİK MODELLERİ KUR düğmesine bas.")
             return
         self.busy = True
         self.analyze_btn.config(state="disabled")
