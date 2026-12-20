@@ -128,7 +128,6 @@ class GameAgent:
             preferred_uses = 0
             game_context = ""
             while not self._stop.is_set():
-                state = self._state(capture_window_png(self._hwnd))
                 if vision_available and step % 6 == 0:
                     try:
                         analysis = analyze_game_window(self._hwnd, game_context)
