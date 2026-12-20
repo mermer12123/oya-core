@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, json, math, os, random, re, tempfile
 from pathlib import Path
 
-ACTIONS=("w","a","s","d","wa","wd","sa","sd","space","look_left","look_right","look_up","look_down","wait")
+ACTIONS=("w","a","s","d","wa","wd","sa","sd","space","look_left","look_right","look_up","look_down","fire","wait")
 
 class Brain:
     def __init__(self,profile,root=None,seed=None):
@@ -28,7 +28,6 @@ class Brain:
     def choose(self,state,allowed_actions=None,avoid_actions=()):
         actions=tuple(allowed_actions or ACTIONS[:-1])
         blocked=set(avoid_actions)
-        # Do not let the policy idle repeatedly while movement choices exist.
         if "wait" in actions and len(actions)>1 and self.steps % 5 != 4:
             blocked.add("wait")
         preferred=tuple(a for a in actions if a not in blocked)
