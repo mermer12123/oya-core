@@ -43,7 +43,7 @@ class OYAGameAI:
         names.pack(side="left")
         tk.Label(names, text="OYA GAME AI", fg=TEXT, bg=BG, font=("Segoe UI", 23, "bold")).pack(anchor="w")
         tk.Label(names, text="FROM-SCRATCH Q-LEARNING BRAIN", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(header, text="VERSION 0.8.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
+        tk.Label(header, text="VERSION 0.9.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
 
         panel = tk.Frame(self.root, bg=PANEL, highlightbackground="#303943", highlightthickness=1)
         panel.pack(fill="both", expand=True, padx=24, pady=5)
@@ -74,10 +74,6 @@ class OYAGameAI:
         self.games.pack(fill="x", padx=14, pady=(0, 8))
         actions = tk.Frame(left, bg="#101419")
         actions.pack(fill="x", padx=14, pady=(0, 8))
-        self.good_btn = tk.Button(actions, text="İYİ HAMLE", command=lambda: self.feedback_clicked("good"), bg="#237a4b", fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"), state="disabled")
-        self.good_btn.pack(side="left")
-        self.bad_btn = tk.Button(actions, text="KÖTÜ HAMLE", command=lambda: self.feedback_clicked("bad"), bg="#8e2830", fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"), state="disabled")
-        self.bad_btn.pack(side="left", padx=8)
         self.analyze_btn = tk.Button(actions, text="EKRAN DURUMUNU ÖLÇ", command=self.analyze_clicked,
             bg=RED, fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
         self.analyze_btn.pack(side="left", padx=8)
@@ -89,7 +85,7 @@ class OYAGameAI:
         self.analysis = tk.Text(left, height=8, wrap="word", bg="#090c10", fg=TEXT, insertbackground=TEXT,
             relief="flat", bd=0, font=("Segoe UI", 9), padx=10, pady=9)
         self.analysis.pack(fill="both", expand=True, padx=14, pady=(0, 10))
-        self.analysis.insert("1.0", "OYA BRAIN: ekranı hafif bir görsel durum imzasına dönüştürür, Q-learning ile hareket değerlerini öğrenir. İyi/kötü hamle geri bildirimi öğrenmeyi yönlendirir.")
+        self.analysis.insert("1.0", "OYA BRAIN: oynarken ekran değişimlerini gözlemler, keşif ödülünü kendi hesaplar ve Q-learning tablosunu otomatik günceller.")
         self.analysis.config(state="disabled")
         self.message = tk.Label(left, text="İzleme kapalı.", fg=MUTED, bg="#101419", justify="left", anchor="w", font=("Segoe UI", 8))
         self.message.pack(fill="x", padx=14, pady=(0, 12))
@@ -101,7 +97,7 @@ class OYAGameAI:
         self.learning_status = tk.Label(right, text="Öğrenme verisi oyun başlayınca oluşacak.", fg=GREEN, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8))
         self.learning_status.pack(anchor="w", padx=14, pady=2)
         tk.Label(right, text="ÖĞRENME YÖNTEMİ", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(18, 7))
-        tk.Label(right, text="Q-learning: deneme, sonuç geri bildirimi ve kalıcı oyun başına hafıza. İYİ/KÖTÜ HAMLE düğmeleriyle her hareketin sonucunu öğret. F8 acil durdurma.",
+        tk.Label(right, text="Q-learning: ekran değişiminden otomatik keşif ödülü üretir, takılı kalmayı cezalandırır ve oyun başına hafızaya kaydeder. F8 acil durdurma.",
             fg=MUTED, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8)).pack(anchor="w", padx=14)
         tk.Label(self.root, text="OYA GAME AI  •  BAĞIMSIZ WINDOWS UYGULAMASI",
             fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(pady=(6, 12))
@@ -186,8 +182,6 @@ class OYAGameAI:
             self.agent.start(game)
             self.play_btn.config(state="disabled")
             self.stop_btn.config(state="normal")
-            self.good_btn.config(state="normal")
-            self.bad_btn.config(state="normal")
             self.dot.config(fg=GREEN)
             self.status.config(text="OYA BRAIN AKTİF", fg=GREEN)
         except Exception as exc:
@@ -197,8 +191,6 @@ class OYAGameAI:
         self.agent.stop()
         self.play_btn.config(state="normal")
         self.stop_btn.config(state="disabled")
-        self.good_btn.config(state="disabled")
-        self.bad_btn.config(state="disabled")
         self.dot.config(fg=GREY)
         self.status.config(text="DURDURULDU", fg=MUTED)
 
