@@ -26,6 +26,14 @@ class LearningTests(unittest.TestCase):
             for _ in range(50):
                 self.assertIn(brain.choose_action("s"), MOVEMENT_ACTIONS)
 
+    def test_avoids_repeating_the_same_action(self):
+        with tempfile.TemporaryDirectory() as folder:
+            brain = QLearningBrain("Test", folder, seed=3)
+            first = brain.choose_action("same-state")
+            brain.learn_from_play("changed-state")
+            second = brain.choose_action("same-state", avoid=(first,))
+            self.assertNotEqual(first, second)
+
     def test_automatic_reward_without_feedback(self):
         with tempfile.TemporaryDirectory() as folder:
             brain = QLearningBrain("Test", folder, seed=2)
