@@ -48,6 +48,11 @@ class Player:
         raw=base64.b64decode(capture_window_png(self.hwnd))
         with Image.open(io.BytesIO(raw)) as image: return inspect_frame(image.copy())
     def _act(self,action):
+        if action.startswith("look_"):
+            dx,dy={"look_left":(-65,0),"look_right":(65,0),"look_up":(0,-45),"look_down":(0,45)}[action]
+            pydirectinput.moveRel(dx,dy,duration=.16)
+            self.stop_event.wait(.18)
+            return
         keys=KEYS[action]
         if not keys: self.stop_event.wait(.22); return
         pressed=[]
