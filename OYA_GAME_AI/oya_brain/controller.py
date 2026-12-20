@@ -71,7 +71,7 @@ class Player:
             self.genre,self.confidence,self.genre_reason=classify_game(self.game_title,first)
             self.genre_callback(f"{GENRES[self.genre]}  |  Güven: %{self.confidence*100:.0f}")
             allowed=STRATEGIES[self.genre]
-            self.status("OYA BRAIN 1.2 çalışıyor — benzer görsel durumları hatırlama")
+            self.status("OYA BRAIN 1.3 çalışıyor — BloxStrike kişiliği ve deneyim hafızası")
             while not self.stop_event.is_set():
                 current=self._frame()
                 avoid=set()
@@ -92,9 +92,9 @@ class Player:
                     f"TÜR TAHMİNİ: {self.genre_reason}\nGÖRSEL DURUM: {after['state']}\n"
                     f"HAREKET: {action.upper()}\nEKRAN DEĞİŞİMİ: %{change*100:.1f}\n"
                     f"ÖĞRENME ÖDÜLÜ: {reward:+.3f}\n"
-                    "Not: BloxStrike FPS profili; normal WASD, zıplama ve küçük kamera taramaları kullanır. Ekran değişimi tek başına başarı sayılmaz; skor/öldürme/galibiyet henüz okunmaz.")
+                    "Not: BloxStrike için keşif, hafıza, merak ve değişen davranışlar. Duygu ifadeleri simülasyondur; ekran değişimi başarı kanıtı değildir. Skor/galibiyet henüz okunmaz.")
                 self.learning(f"Adım: {self.brain.steps}  |  Güncelleme: {self.brain.updates}  |  "
-                              f"Keşif: %{self.brain.epsilon*100:.0f}  |  Durum: {len(self.brain.q)}")
+                              f"Keşif: %{self.brain.epsilon*100:.0f}  |  Durum: {len(self.brain.q)}\\n"\n                              f"Kişilik: Merak %{self.brain.curiosity*100:.0f}  |  Ruh hali: {self.brain.mood}")
                 self.status("OYA BRAIN aktif — F8 veya DURDUR ile durdur")
         except Exception as exc: self.status("DURDU: "+str(exc))
         finally:
