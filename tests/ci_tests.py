@@ -343,6 +343,7 @@ def test_chat_answer_cleanup():
     assert clean_assistant_response("Thinking Process: internal notes\nFinal Answer: Evet, biliyorum.") == "Evet, biliyorum."
     assert clean_assistant_response("<think>internal reasoning</think>Merhaba!") == "Merhaba!"
     assert clean_assistant_response("Thinking Process: only internal reasoning") == ""
+    assert "Merhaba! Ben OYA Core" not in clean_assistant_response("Thinking Process: only internal reasoning")
     assert clean_assistant_response("") == ""
 
 
