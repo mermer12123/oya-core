@@ -8,7 +8,7 @@ GENRES = {
 }
 KEYWORDS = {
     "obby": ("obby", "parkour", "tower", "escape", "jump", "platform"),
-    "fps": ("fps", "shooter", "arsenal", "combat", "gun", "battle", "aim"),
+    "fps": ("fps", "shooter", "arsenal", "combat", "gun", "battle", "aim", "bloxstrike", "blox strike"),
     "horror": ("horror", "scary", "survive the killer", "doors", "apeirophobia", "恐怖"),
     "racing": ("racing", "race", "driving", "car", "kart", "speed"),
     "survival": ("survival", "island", "zombie", "disaster", "自然 disaster"),
@@ -16,7 +16,7 @@ KEYWORDS = {
 }
 STRATEGIES = {
     "obby": ("w", "wa", "wd", "a", "d", "space", "wait"),
-    "fps": ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "wait"),
+    "fps": ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "space", "look_left", "look_right", "look_up", "look_down", "wait"),
     "horror": ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "wait"),
     "racing": ("w", "a", "d", "wa", "wd", "wait"),
     "survival": ("w", "a", "s", "d", "wa", "wd", "sa", "sd", "space", "wait"),
