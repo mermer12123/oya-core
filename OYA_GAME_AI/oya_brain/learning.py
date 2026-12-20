@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, json, math, os, random, re, tempfile
 from pathlib import Path
 
-ACTIONS=("w","a","s","d","wa","wd","sa","sd","space","look_left","look_right","look_up","look_down","fire","wait")
+ACTIONS=("w","a","s","d","wa","wd","sa","sd","space","look_left","look_right","look_up","look_down","wait")
 
 class Brain:
     def __init__(self,profile,root=None,seed=None):
@@ -24,6 +24,18 @@ class Brain:
 
     @property
     def curiosity(self): return self.traits["curiosity"]
+
+    def observe(self,state,change=0.0):
+        """Record a human-played visual state without issuing any input."""
+        seen=self.visits.get(state,0)
+        self.visits[state]=seen+1
+        self.steps+=1
+        self.reward_total+=max(0.0,min(1.0,float(change)))
+        if seen==0: self.mood="meraklı"
+        elif change>.04: self.mood="heyecanlı"
+        else: self.mood="sakin"
+        self.updates+=1
+        return seen==0
 
     def choose(self,state,allowed_actions=None,avoid_actions=()):
         actions=tuple(allowed_actions or ACTIONS[:-1])
