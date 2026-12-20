@@ -4,6 +4,7 @@ import threading
 import psutil
 from .detector import find_game_windows
 from .vision import model_status, ollama_installed, install_models, analyze_current_screen
+from .agent import GameAgent
 
 BG = "#0b0d10"
 PANEL = "#171b21"
@@ -25,7 +26,10 @@ class OYAGameAI:
         self.active = False
         self.games_found = []
         self.busy = False
+        self.agent = GameAgent(on_status=lambda s: self.root.after(0, lambda: self.message.config(text=s)), on_observation=lambda s: self.root.after(0, lambda: self.set_analysis(s)))
+        self.hotkey_listener = None
         self._build()
+        self._start_hotkey()
         self.root.after(1500, self.refresh)
 
     def _build(self):
@@ -36,7 +40,7 @@ class OYAGameAI:
         names.pack(side="left")
         tk.Label(names, text="OYA GAME AI", fg=TEXT, bg=BG, font=("Segoe UI", 23, "bold")).pack(anchor="w")
         tk.Label(names, text="LOCAL VISION + PLANNING", fg=MUTED, bg=BG, font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(header, text="VERSION 0.5.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
+        tk.Label(header, text="VERSION 0.6.0", fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(side="right", anchor="s")
 
         panel = tk.Frame(self.root, bg=PANEL, highlightbackground="#303943", highlightthickness=1)
         panel.pack(fill="both", expand=True, padx=24, pady=5)
@@ -73,6 +77,10 @@ class OYAGameAI:
         self.analyze_btn = tk.Button(actions, text="EKRANI ANALİZ ET", command=self.analyze_clicked,
             bg=RED, fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
         self.analyze_btn.pack(side="left", padx=8)
+        self.play_btn = tk.Button(actions, text="OYUNU OYNAT", command=self.play_clicked, bg="#a51f29", fg="white", relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"))
+        self.play_btn.pack(side="left", padx=4)
+        self.stop_btn = tk.Button(actions, text="DURDUR (F8)", command=self.stop_clicked, bg="#303943", fg=TEXT, relief="flat", padx=10, pady=8, font=("Segoe UI", 8, "bold"), state="disabled")
+        self.stop_btn.pack(side="left", padx=4)
         tk.Label(left, text="GÖZLEM VE PLAN", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(8, 5))
         self.analysis = tk.Text(left, height=8, wrap="word", bg="#090c10", fg=TEXT, insertbackground=TEXT,
             relief="flat", bd=0, font=("Segoe UI", 9), padx=10, pady=9)
@@ -91,7 +99,7 @@ class OYAGameAI:
         self.planner_status = tk.Label(right, text="Qwen 3.5 4B: kontrol ediliyor…", fg=ORANGE, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8))
         self.planner_status.pack(anchor="w", padx=14, pady=2)
         tk.Label(right, text="BELLEK OPTİMİZASYONU", fg=TEXT, bg="#101419", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=14, pady=(18, 7))
-        tk.Label(right, text="Modeller sırayla yüklenir ve her aşamadan sonra bellekten çıkarılır. Görüntü 800×450 boyutuna küçültülür. Otomatik oyun kontrolü henüz etkin değildir.",
+        tk.Label(right, text="Modeller sırayla yüklenir ve her aşamadan sonra bellekten çıkarılır. Görüntü 800×450 boyutuna küçültülür. Oyun kontrolü sınırlı tuşlarla çalışır. Acil durdurma: F8.",
             fg=MUTED, bg="#101419", justify="left", wraplength=205, font=("Segoe UI", 8)).pack(anchor="w", padx=14)
         tk.Label(self.root, text="OYA GAME AI  •  BAĞIMSIZ WINDOWS UYGULAMASI",
             fg=MUTED, bg=BG, font=("Segoe UI", 8)).pack(pady=(6, 12))
@@ -185,6 +193,39 @@ class OYAGameAI:
             self.root.after(0, finish)
         threading.Thread(target=worker, daemon=True).start()
 
+    def _start_hotkey(self):
+        try:
+            from pynput import keyboard
+            self.hotkey_listener = keyboard.Listener(on_press=lambda key: self.stop_clicked() if key == keyboard.Key.f8 else None)
+            self.hotkey_listener.daemon = True
+            self.hotkey_listener.start()
+        except Exception:
+            self.message.config(text="F8 kısayolu başlatılamadı; DURDUR düğmesini kullan.")
+
+    def play_clicked(self):
+        if self.agent.running:
+            return
+        if not self.games_found:
+            self.games_found = find_game_windows()
+        if not self.games_found:
+            messagebox.showinfo("Oyun bulunamadı", "Önce OYUN ALGILAMAYI BAŞLAT düğmesine bas ve oyunu algılat.")
+            return
+        try:
+            self.agent.start(self.games_found[0])
+            self.play_btn.config(state="disabled")
+            self.stop_btn.config(state="normal")
+            self.dot.config(fg=GREEN)
+            self.status.config(text="OYUN KONTROLÜ AKTİF", fg=GREEN)
+        except Exception as exc:
+            messagebox.showerror("Başlatılamadı", str(exc))
+
+    def stop_clicked(self):
+        self.agent.stop()
+        self.play_btn.config(state="normal")
+        self.stop_btn.config(state="disabled")
+        self.dot.config(fg=GREY)
+        self.status.config(text="DURDURULDU", fg=MUTED)
+
     def toggle(self):
         self.active = not self.active
         if self.active:
@@ -221,5 +262,6 @@ class OYAGameAI:
 
 def main():
     root = tk.Tk()
-    OYAGameAI(root)
+    app = OYAGameAI(root)
+    root.protocol("WM_DELETE_WINDOW", lambda: (app.stop_clicked(), root.destroy()))
     root.mainloop()
