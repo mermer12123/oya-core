@@ -1,4 +1,4 @@
-name: OYA BRAIN 1.0 Windows Installer
+name: OYA BRAIN 1.1 Windows Installer
 on:
   push:
     branches: [oya-game-ai-standalone, oya-brain-1.0-independent]
@@ -35,5 +35,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: OYA_BRAIN_1_1_Setup
-          path: OYA_GAME_AI/installer/OYA_BRAIN_1.1_Setup.exe
+          path: installer/OYA_BRAIN_1.1_Setup.exe
           if-no-files-found: error
