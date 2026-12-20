@@ -1,5 +1,5 @@
-"""Robust sequential vision + planning pipeline via local Ollama."""
-import base64, io, json, shutil, subprocess, urllib.request, urllib.error, time
+"""Reliable sequential Moondream vision + Qwen planning through local Ollama."""
+import base64, io, json, re, shutil, subprocess, urllib.request, urllib.error, time
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 VISION_MODEL = "moondream"
@@ -46,24 +46,37 @@ def install_model(progress=None):
     return install_models(progress)
 
 def _extract_text(result):
-    # Ollama versions/models may return normal text in response or reasoning in thinking.
-    for key in ("response", "output_text", "thinking"):
-        value = result.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+    """Read user-facing output only. Never mistake reasoning/thinking for an answer."""
+    value = result.get("response")
+    if isinstance(value, str) and value.strip():
+        return value.strip()
     message = result.get("message")
     if isinstance(message, dict):
-        for key in ("content", "thinking"):
-            value = message.get(key)
-            if isinstance(value, str) and value.strip():
-                return value.strip()
+        value = message.get("content")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    value = result.get("output_text")
+    if isinstance(value, str) and value.strip():
+        return value.strip()
     return ""
 
-def _generate(model, prompt, image=None, timeout=MODEL_TIMEOUT, options=None):
+def _clean_observation(value):
+    value = re.sub(r"<think>.*?</think>", " ", value, flags=re.I | re.S)
+    value = re.sub(r"(.)\1{4,}", r"\1\1", value)
+    value = re.sub(r"\b(\w+)(?:\s+\1){3,}\b", r"\1", value, flags=re.I)
+    value = re.sub(r"[ \t]+", " ", value)
+    value = re.sub(r"\n{3,}", "\n\n", value)
+    value = value.strip(" \t\r\n-")
+    if not value or len(set(value)) < 5:
+        raise RuntimeError("Moondream geçerli bir ekran gözlemi üretemedi. Görüntü/model yanıtı bozuk.")
+    return value[:900]
+
+def _generate(model, prompt, image=None, timeout=MODEL_TIMEOUT, options=None, output_format=None):
     payload = {"model": model, "prompt": prompt, "stream": False,
-               "keep_alive": 0, "options": options or
-               {"temperature": 0.1, "num_ctx": 2048, "num_predict": 180}}
+               "keep_alive": 0, "think": False,
+               "options": options or {"temperature": 0.1, "num_ctx": 2048, "num_predict": 180}}
     if image: payload["images"] = [image]
+    if output_format: payload["format"] = output_format
     req = urllib.request.Request(OLLAMA_URL + "/api/generate",
         data=json.dumps(payload).encode(), headers={"Content-Type":"application/json"}, method="POST")
     try:
@@ -71,8 +84,10 @@ def _generate(model, prompt, image=None, timeout=MODEL_TIMEOUT, options=None):
             result = json.loads(response.read().decode())
         text = _extract_text(result)
         if not text:
-            details = "done=" + str(result.get("done")) + ", model=" + str(result.get("model"))
-            raise RuntimeError(model + " boş yanıt verdi (" + details + "). Model etiketi ve Ollama sürümü kontrol edilmeli.")
+            has_thinking = bool(result.get("thinking") or
+                (isinstance(result.get("message"), dict) and result["message"].get("thinking")))
+            reason = "yalnızca düşünme alanı döndü" if has_thinking else "boş yanıt döndü"
+            raise RuntimeError(model + " " + reason + ". Ollama/model sürümü uyumluluğu kontrol edilmeli.")
         return text
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", "replace")[-700:]
@@ -100,10 +115,13 @@ def analyze_current_screen(game_name="oyun"):
     if not vision: raise RuntimeError("Moondream modeli hazır değil.")
     if not planner: raise RuntimeError("Qwen 3.5 4B modeli hazır değil.")
     image = capture_desktop_png()
-    observations = _generate(VISION_MODEL,
-        "Ekran görüntüsünü Türkçe gözlemle. Oyunun türü, görünen hedef, oyuncu durumu ve önemli arayüz öğelerini kısa yaz. Bilinmeyeni uydurma. Pencere: " + game_name,
-        image=image, options={"temperature":0.1,"num_ctx":2048,"num_predict":160})
+    raw_observation = _generate(VISION_MODEL,
+        "Describe this game screenshot in 3 short factual sentences. Identify visible game, player situation, objective and important interface. Do not guess. Reply in Turkish. No repeated characters or filler.",
+        image=image, options={"temperature":0.0,"num_ctx":2048,"num_predict":110})
+    observations = _clean_observation(raw_observation)
     plan = _generate(PLANNER_MODEL,
-        "Bu gözlemi Türkçe yorumla. Oyuncuya normal oyun içinde yardımcı olacak en fazla 3 kısa sonraki adımı öner. Görüntüde olmayanı varsayma.\\nOyun: " + game_name + "\\nGözlem:\\n" + observations,
-        options={"temperature":0.2,"num_ctx":2048,"num_predict":180,"num_thread":4})
-    return "EKRAN GÖZLEMİ (MOONDREAM)\\n" + observations + "\\n\\nPLAN (QWEN 3.5 4B)\\n" + plan
+        "Gözlem metnini Türkçe değerlendir. Görüntüde olmayan hiçbir şeyi varsayma. En fazla 3 kısa, uygulanabilir oyun içi öneri yaz. Düşünme sürecini yazma; yalnızca sonuç ver.\n"
+        "Oyun: " + game_name + "\nGözlem:\n" + observations,
+        options={"temperature":0.1,"num_ctx":2048,"num_predict":120,"num_thread":4})
+    plan = plan.strip()[:700]
+    return "EKRAN GÖZLEMİ (MOONDREAM)\n" + observations + "\n\nPLAN (QWEN 3.5 4B)\n" + plan
