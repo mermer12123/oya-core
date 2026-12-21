@@ -8,6 +8,7 @@ import mss
 from PIL import Image, ImageTk
 import pydirectinput
 from pynput import keyboard
+from model_runtime import ModelPair
 
 try:
     from rapidocr_onnxruntime import RapidOCR
@@ -29,7 +30,7 @@ ACTIONS = {
 class OYABrain:
     def __init__(self, root):
         self.root = root
-        root.title("OYA BRAIN 1.8 — Play & Learn")
+        root.title("OYA BRAIN 2.0 — Dual AI Play & Learn")
         root.geometry("1020x720")
         root.minsize(850, 600)
         root.configure(bg="#111318")
@@ -51,6 +52,13 @@ class OYABrain:
         self.latest_change = 0.0
         self.q = {}
         self.last_action = "Bekle"
+        self.model_pair = None
+        self.model_loading = False
+        self.model_error = ""
+        self.model_ready = threading.Event()
+        self.latest_frame = None
+        self.recent_actions = []
+        self.last_visual_analysis = ""
         self.total_actions = 0
         self.total_reward = 0.0
         self.load_memory()
@@ -65,7 +73,7 @@ class OYABrain:
 
         top = ttk.Frame(root, padding=16)
         top.pack(fill="x")
-        ttk.Label(top, text="OYA BRAIN 1.8", style="Header.TLabel").pack(anchor="w")
+        ttk.Label(top, text="OYA BRAIN 2.0", style="Header.TLabel").pack(anchor="w")
         ttk.Label(top, text="Oyunu gözlemler • hareket eder • deneyiminden öğrenir", style="Status.TLabel").pack(anchor="w", pady=(3, 0))
 
         body = ttk.Frame(root, padding=(16, 4, 16, 12))
@@ -110,7 +118,7 @@ class OYABrain:
         ttk.Label(right, text="DENEYİM KAYDI", style="Header.TLabel").pack(anchor="w")
         self.log = tk.Text(right, width=34, height=13, bg="#20242d", fg="#d9dee8", insertbackground="white", relief="flat", wrap="word", font=("Consolas", 9))
         self.log.pack(fill="both", expand=True, pady=(8, 0))
-        self.write_log("OYA BRAIN 1.8 hazır.")
+        self.write_log("OYA BRAIN 2.0 hazır. İki model ilk oynama başlangıcında hazırlanır.")
         self.write_log("Oyun penceresini öne getir. Başlatınca 5 saniye içinde Roblox'a geç.")
         self.write_log("F8: OYA BRAIN'i anında durdur.")
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -132,9 +140,10 @@ class OYABrain:
             self.q = {}
 
     def save_memory(self):
-        data = {"app": "OYA BRAIN 1.8", "updated_at": datetime.now().isoformat(timespec="seconds"),
+        data = {"app": "OYA BRAIN 2.0", "updated_at": datetime.now().isoformat(timespec="seconds"),
                 "q_values": self.q, "total_actions": self.total_actions, "total_reward": round(self.total_reward, 3),
-                "note": "Eylem değerleri ekran değişimi geri bildirimiyle güncellenir; bu başlangıç seviyesi pekiştirmeli keşif öğrenmesidir."}
+                "note": "Eylem değerleri ekran değişimi geri bildirimiyle güncellenir; bu gerçek kazanma/başarı ölçümü değildir.",
+                "models": ["LiquidAI/LFM2.5-VL-450M", "Qwen/Qwen3.5-0.8B"]}
         temp = MEMORY_FILE + ".tmp"
         with open(temp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -177,6 +186,7 @@ class OYABrain:
             self.start()
         self.playing = True
         self.play_btn.configure(state="disabled")
+        self.ensure_models()
         self.status.set("Roblox penceresine geçiliyor — 5 saniye")
         self.write_log("Oynama modu açıldı. 5 saniye içinde Roblox penceresini öne getir.")
         self.write_log("Acil durdurma: F8.")
@@ -201,19 +211,61 @@ class OYABrain:
             self.save_memory()
             self.write_log("Durduruldu. Oturum ve öğrenme belleği kaydedildi.")
 
+    def ensure_models(self):
+        if self.model_pair is not None or self.model_loading:
+            return
+        self.model_loading = True
+        model_dir = os.path.join(os.getenv("LOCALAPPDATA", APP_DIR), "OYA BRAIN", "models")
+        def report(message):
+            self.root.after(0, self.write_log, message)
+            self.root.after(0, self.status.set, message)
+        def load_worker():
+            try:
+                pair = ModelPair(model_dir, status_callback=report)
+                pair.load()
+                self.model_pair = pair
+                self.model_ready.set()
+                self.root.after(0, self.write_log, "LFM2.5-VL-450M ve Qwen3.5-0.8B birlikte hazır.")
+            except Exception as exc:
+                self.model_error = str(exc)
+                self.root.after(0, self.write_log, "Model başlatma hatası: " + self.model_error[:220])
+                self.root.after(0, self.status.set, "Model hatası — ayrıntı deneyim kaydında.")
+                self.root.after(0, self.stop)
+            finally:
+                self.model_loading = False
+        threading.Thread(target=load_worker, daemon=True).start()
+
     def agent_loop(self):
         time.sleep(5)
-        while self.playing:
+        while self.playing and not self.model_ready.wait(timeout=0.5):
+            if self.model_error:
+                break
+            self.root.after(0, self.status.set, "İki yapay zekâ modeli hazırlanıyor…")
+        while self.playing and self.model_ready.is_set():
+            if self.latest_frame is None:
+                time.sleep(0.25)
+                continue
             state = self.last_state
             state_key = state
             values = self.q.setdefault(state_key, {})
-            if random.random() < 0.25 or not values:
-                action = random.choice(list(ACTIONS.keys()))
-            else:
-                best = max(values.values()) if values else 0.0
-                candidates = [name for name in ACTIONS if values.get(name, 0.0) >= best - 1e-9]
-                action = random.choice(candidates)
             before = self.latest_change
+            try:
+                frame = self.latest_frame.copy()
+                description = self.model_pair.describe_screen(frame)
+                self.last_visual_analysis = description
+                action, reason, raw_answer = self.model_pair.choose_action(
+                    description, self.last_ocr_text, state,
+                    list(self.recent_actions), values
+                )
+                self.recent_actions.append(action)
+                self.recent_actions = self.recent_actions[-12:]
+                self.root.after(0, self.write_log, "Görsel model: " + description[:180])
+                self.root.after(0, self.write_log, "Karar modeli: " + action + (" — " + reason if reason else ""))
+            except Exception as e:
+                self.root.after(0, self.write_log, "Model karar hatası: " + str(e)[:180])
+                action = "Bekle"
+                time.sleep(1.0)
+            keys = ACTIONS[action]
             keys = ACTIONS[action]
             try:
                 for key in keys:
@@ -274,6 +326,10 @@ class OYABrain:
                     self.frames += 1
                     if self.frames % 5 == 0:
                         self.events.append({"time": datetime.now().isoformat(timespec="seconds"), "frame": self.frames, "visual_change": round(change, 3)})
+                    rgb_for_model = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    model_image = Image.fromarray(rgb_for_model)
+                    model_image.thumbnail((512, 512))
+                    self.latest_frame = model_image
                     if ocr_engine and self.frames % 10 == 0:
                         try:
                             result, _ = ocr_engine(frame)
@@ -349,7 +405,8 @@ class OYABrain:
                        "duration_seconds": round(time.time() - self.started, 1), "processed_frames": self.frames,
                        "total_actions": self.total_actions, "events": self.events, "ocr_observations": self.ocr_observations,
                        "latest_screen_state": self.last_state,
-                       "note": "Başlangıç seviyesi keşif ajanı; hareket geri bildirimini ekran değişiminden tahmin eder. Kazanma/başarı algısı henüz yoktur."}
+                       "note": "İki modelin ekran analizi ve eylem önerileri kaydedilir. Ekran değişimi gerçek oyun başarısı değildir; öğrenme sinyali yalnızca keşif göstergesidir.",
+                       "recent_actions": self.recent_actions, "last_visual_analysis": self.last_visual_analysis}
             name = "session_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".json"
             with open(os.path.join(DATA_DIR, name), "w", encoding="utf-8") as f:
                 json.dump(payload, f, ensure_ascii=False, indent=2)
