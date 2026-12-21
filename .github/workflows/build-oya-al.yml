@@ -14,19 +14,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Download Qwen 3.5 4B Q4_K_M
+      - name: Download the original Qwen 3.5 4B Q4_K_M model
         run: |
           set -euo pipefail
           curl -fL --retry 5 --retry-delay 5 \
-            "https://huggingface.co/gguf/Qwen3.5-4B-GGUF/resolve/main/qwen3.5-4b-Q4_K_M.gguf?download=true" \
-            -o OYA_AL_1.0.gguf
-          test -s OYA_AL_1.0.gguf
+            "https://huggingface.co/Canfield/Qwen3.5-4B-Q4_K_M-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf?download=true" \
+            -o qwen3.5-4b-Q4_K_M.gguf
+          echo "25082a7dd3776cc3c741c6347d3bd04523f05796607b3fbc32fa3a25dfa1418c  qwen3.5-4b-Q4_K_M.gguf" | sha256sum --check -
+      - name: Create the OYA AL model file from the complete GGUF
+        run: |
+          set -euo pipefail
+          cp qwen3.5-4b-Q4_K_M.gguf OYA_AL_1.0.gguf
+          cmp --silent qwen3.5-4b-Q4_K_M.gguf OYA_AL_1.0.gguf
           ls -lh OYA_AL_1.0.gguf
           file OYA_AL_1.0.gguf
-      - name: Publish model as workflow artifact
+      - name: Publish OYA AL 1.0 model
         uses: actions/upload-artifact@v4
         with:
-          name: OYA_AL_1.0-GGUF
+          name: OYA_AL_1.0
           path: OYA_AL_1.0.gguf
           if-no-files-found: error
           retention-days: 7
