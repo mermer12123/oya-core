@@ -32,5 +32,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: OYA_BRAIN_Visual_Perception_1.5_Setup
-          path: OYA_BRAIN/output/OYA_BRAIN_BloxStrike_1.4_Setup.exe
+          path: OYA_BRAIN/output/OYA_BRAIN_Visual_Perception_1.5_Setup.exe
           if-no-files-found: error
