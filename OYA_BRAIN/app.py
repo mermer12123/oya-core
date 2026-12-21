@@ -18,12 +18,12 @@ os.makedirs(DATA_DIR, exist_ok=True)
 class OYABrain:
     def __init__(self, root):
         self.root=root
-        root.title("OYA BRAIN 1.6 — Situation Understanding")
+        root.title("OYA BRAIN 1.7 — Situation Understanding")
         root.geometry("1000x700")
         root.minsize(820,580)
         root.configure(bg="#111318")
         self.running=False; self.thread=None; self.prev_gray=None
-        self.frames=0; self.started=None; self.events=[]; self.last_photo=None; self.ocr_observations=[]; self.last_ocr_text=""; self.last_state="Henüz sınıflandırılmadı"
+        self.frames=0; self.started=None; self.events=[]; self.last_photo=None; self.ocr_observations=[]; self.last_ocr_text=""; self.last_state="Henüz sınıflandırılmadı"; self.state_counts={}; self.state_transitions=[]
         style=ttk.Style(); style.theme_use("clam")
         style.configure("TFrame", background="#111318")
         style.configure("TLabel", background="#111318", foreground="#e8e8e8")
@@ -31,7 +31,7 @@ class OYABrain:
         style.configure("Header.TLabel", font=("Segoe UI",18,"bold"), foreground="#ff343d")
         style.configure("Status.TLabel", foreground="#aeb4c0")
         top=ttk.Frame(root,padding=16); top.pack(fill="x")
-        ttk.Label(top,text="OYA BRAIN 1.6",style="Header.TLabel").pack(anchor="w")
+        ttk.Label(top,text="OYA BRAIN 1.7",style="Header.TLabel").pack(anchor="w")
         ttk.Label(top,text="Ekranı gözlemler • yazıları tanır • oyun durumunu sınıflandırır",style="Status.TLabel").pack(anchor="w",pady=(3,0))
         body=ttk.Frame(root,padding=(16,4,16,12)); body.pack(fill="both",expand=True)
         left=ttk.Frame(body); left.pack(side="left",fill="both",expand=True)
@@ -64,7 +64,7 @@ class OYABrain:
         self.log.insert("end",f"[{datetime.now():%H:%M:%S}] {msg}\n"); self.log.see("end")
     def start(self):
         if self.running:return
-        self.running=True; self.prev_gray=None; self.frames=0; self.events=[]; self.ocr_observations=[]; self.last_ocr_text=""; self.started=time.time()
+        self.running=True; self.prev_gray=None; self.frames=0; self.events=[]; self.ocr_observations=[]; self.last_ocr_text=""; self.state_counts={}; self.state_transitions=[]; self.started=time.time()
         self.status.set("Ekran gözlemleniyor"); self.start_btn.configure(state="disabled"); self.stop_btn.configure(state="normal")
         self.write_log("Gözlem oturumu başladı."); self.thread=threading.Thread(target=self.capture_loop,daemon=True); self.thread.start()
     def stop(self):
@@ -120,7 +120,11 @@ class OYABrain:
         self.detect_var.set(value[:220])
         self.state_var.set("Durum: " + state)
         if state != self.last_state:
+            previous = self.last_state
             self.last_state = state
+            self.state_counts[state] = self.state_counts.get(state, 0) + 1
+            self.state_transitions.append({"from": previous, "to": state, "time": datetime.now().isoformat(timespec="seconds")})
+            self.write_log("Durum geçişi: " + previous + " -> " + state)
             self.write_log("Ekran durumu: " + state + ((" (" + ", ".join(evidence[:4]) + ")") if evidence else ""))
         self.write_log("Ekran yazısı algılandı: " + value[:140])
     def update_preview(self,photo,count,change):
@@ -135,7 +139,7 @@ class OYABrain:
         messagebox.showerror("OYA BRAIN","Ekran yakalama başlatılamadı:\n"+err)
     def save_session(self):
         if self.started is not None:
-            payload={"app":"OYA BRAIN 1.6","mode":"visual_perception_screen_classification","started_at":datetime.fromtimestamp(self.started).isoformat(timespec="seconds"),"duration_seconds":round(time.time()-self.started,1),"processed_frames":self.frames,"events":self.events,"ocr_observations":self.ocr_observations,"latest_screen_state":self.last_state,"note":"OCR metinleri anahtar kelime kurallarıyla yaklaşık sınıflandırılır; model eğitimi veya oyun kontrolü değildir."}
+            payload={"app":"OYA BRAIN 1.7","mode":"visual_perception_screen_classification","started_at":datetime.fromtimestamp(self.started).isoformat(timespec="seconds"),"duration_seconds":round(time.time()-self.started,1),"processed_frames":self.frames,"events":self.events,"ocr_observations":self.ocr_observations,"latest_screen_state":self.last_state,"note":"OCR metinleri anahtar kelime kurallarıyla yaklaşık sınıflandırılır; model eğitimi veya oyun kontrolü değildir."}
             name="session_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".json"
             with open(os.path.join(DATA_DIR,name),"w",encoding="utf-8") as f:json.dump(payload,f,ensure_ascii=False,indent=2)
     def open_folder(self):os.startfile(DATA_DIR)
