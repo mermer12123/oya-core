@@ -1,0 +1,1 @@
+# OYA BRAIN 1.4\n\nBu paket Windows için GitHub Actions üzerinde derlenir. Uygulama ekranı görüntüler, kareler arasındaki görsel değişimi ölçer ve oturum kayıtlarını `%LOCALAPPDATA%\\OYA BRAIN\\experience` içine yazar. Bu sürüm model eğitmez ve Roblox'a klavye/fare girdisi göndermez.\n
