@@ -32,5 +32,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: OYA_BRAIN_Experience_Memory_1.7_Setup
-          path: OYA_BRAIN/output/OYA_BRAIN_Situation_Understanding_1.6_Setup.exe
+          path: OYA_BRAIN/output/OYA_BRAIN_Experience_Memory_1.7_Setup.exe
           if-no-files-found: error
