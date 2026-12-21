@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - ".github/workflows/build-oya-al.yml"
+      - "OYA_AL_1_0/BUILD_TRIGGER.txt"
 
 permissions:
   contents: read
