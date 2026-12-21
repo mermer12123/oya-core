@@ -1,0 +1,36 @@
+name: OYA BRAIN Windows Setup
+on:
+  push:
+    paths:
+      - 'OYA_BRAIN/**'
+      - '.github/workflows/oya-brain-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install -r OYA_BRAIN/requirements.txt
+      - name: Build application
+        working-directory: OYA_BRAIN
+        run: pyinstaller --noconfirm --clean --windowed --name OYA_BRAIN --collect-all cv2 --collect-all mss app.py
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build installer
+        working-directory: OYA_BRAIN
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force output | Out-Null
+          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer.iss
+      - name: Upload Setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: OYA_BRAIN_BloxStrike_1.4_Setup
+          path: OYA_BRAIN/output/OYA_BRAIN_BloxStrike_1.4_Setup.exe
+          if-no-files-found: error
