@@ -1,12 +1,12 @@
 [Setup]
 AppId={{B1A4A8E2-72B4-4F70-9C21-0B0A14A01A40}
 AppName=OYA BRAIN
-AppVersion=1.8
+AppVersion=2.0
 AppPublisher=OYA
 DefaultDirName={autopf}\OYA BRAIN
 DefaultGroupName=OYA BRAIN
 OutputDir=output
-OutputBaseFilename=OYA_BRAIN_Play_Learn_1.8_Setup
+OutputBaseFilename=OYA_BRAIN_Dual_AI_2.0_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
