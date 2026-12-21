@@ -19,9 +19,11 @@ jobs:
         run: python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
       - name: Install dependencies
         run: python -m pip install -r OYA_BRAIN/requirements.txt
+      - name: Verify kernels package
+        run: python -c "import kernels, importlib.metadata as m; print('kernels', m.version('kernels'), kernels.__file__)"
       - name: Build application
         working-directory: OYA_BRAIN
-        run: pyinstaller --noconfirm --clean --windowed --name OYA_BRAIN --collect-all cv2 --collect-all mss --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all pydirectinput --collect-all pynput --collect-all transformers --collect-all torch --collect-all torchvision --collect-all accelerate --collect-all huggingface_hub app.py
+        run: pyinstaller --noconfirm --clean --windowed --name OYA_BRAIN --collect-all cv2 --collect-all mss --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all pydirectinput --collect-all pynput --collect-all transformers --collect-all torch --collect-all torchvision --collect-all accelerate --collect-all huggingface_hub --collect-all kernels --copy-metadata kernels --copy-metadata transformers app.py
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build installer
