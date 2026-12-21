@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - name: Download the original Qwen 3.5 4B Q4_K_M model
         run: |
@@ -21,13 +21,31 @@ jobs:
             "https://huggingface.co/Canfield/Qwen3.5-4B-Q4_K_M-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf?download=true" \
             -o qwen3.5-4b-Q4_K_M.gguf
           echo "25082a7dd3776cc3c741c6347d3bd04523f05796607b3fbc32fa3a25dfa1418c  qwen3.5-4b-Q4_K_M.gguf" | sha256sum --check -
-      - name: Create the OYA AL model file from the complete GGUF
+
+      - name: Install GGUF metadata editor
         run: |
           set -euo pipefail
-          cp qwen3.5-4b-Q4_K_M.gguf OYA_AL_1.0.gguf
-          cmp --silent qwen3.5-4b-Q4_K_M.gguf OYA_AL_1.0.gguf
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git
+          python -m pip install --upgrade pip numpy tqdm
+
+      - name: Set the internal GGUF model identity to OYA_AL_1.0
+        run: |
+          set -euo pipefail
+          python llama.cpp/gguf-py/gguf/scripts/gguf_new_metadata.py \
+            qwen3.5-4b-Q4_K_M.gguf OYA_AL_1.0.gguf \
+            --general-name "OYA_AL_1.0" \
+            --general-description "OYA AL 1.0 — based on Qwen 3.5 4B Q4_K_M; original model weights retained." \
+            --force
+          test -s OYA_AL_1.0.gguf
           ls -lh OYA_AL_1.0.gguf
-          file OYA_AL_1.0.gguf
+
+      - name: Verify the embedded model identity
+        run: |
+          set -euo pipefail
+          python llama.cpp/gguf-py/gguf/scripts/gguf_dump.py OYA_AL_1.0.gguf > metadata.txt
+          grep -F "general.name" metadata.txt
+          grep -F "OYA_AL_1.0" metadata.txt
+
       - name: Publish OYA AL 1.0 model
         uses: actions/upload-artifact@v4
         with:
