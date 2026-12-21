@@ -1,12 +1,12 @@
 [Setup]
 AppId={{B1A4A8E2-72B4-4F70-9C21-0B0A14A01A40}
 AppName=OYA BRAIN
-AppVersion=1.6
+AppVersion=1.7
 AppPublisher=OYA
 DefaultDirName={autopf}\OYA BRAIN
 DefaultGroupName=OYA BRAIN
 OutputDir=output
-OutputBaseFilename=OYA_BRAIN_Situation_Understanding_1.6_Setup
+OutputBaseFilename=OYA_BRAIN_Experience_Memory_1.7_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
