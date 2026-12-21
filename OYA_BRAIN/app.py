@@ -18,12 +18,12 @@ os.makedirs(DATA_DIR, exist_ok=True)
 class OYABrain:
     def __init__(self, root):
         self.root=root
-        root.title("OYA BRAIN 1.5 — Visual Perception")
+        root.title("OYA BRAIN 1.6 — Situation Understanding")
         root.geometry("1000x700")
         root.minsize(820,580)
         root.configure(bg="#111318")
         self.running=False; self.thread=None; self.prev_gray=None
-        self.frames=0; self.started=None; self.events=[]; self.last_photo=None; self.ocr_observations=[]; self.last_ocr_text=""
+        self.frames=0; self.started=None; self.events=[]; self.last_photo=None; self.ocr_observations=[]; self.last_ocr_text=""; self.last_state="Henüz sınıflandırılmadı"
         style=ttk.Style(); style.theme_use("clam")
         style.configure("TFrame", background="#111318")
         style.configure("TLabel", background="#111318", foreground="#e8e8e8")
@@ -31,8 +31,8 @@ class OYABrain:
         style.configure("Header.TLabel", font=("Segoe UI",18,"bold"), foreground="#ff343d")
         style.configure("Status.TLabel", foreground="#aeb4c0")
         top=ttk.Frame(root,padding=16); top.pack(fill="x")
-        ttk.Label(top,text="OYA BRAIN 1.5",style="Header.TLabel").pack(anchor="w")
-        ttk.Label(top,text="Ekranı gözlemler • yazıları tanır • deneyim kaydeder",style="Status.TLabel").pack(anchor="w",pady=(3,0))
+        ttk.Label(top,text="OYA BRAIN 1.6",style="Header.TLabel").pack(anchor="w")
+        ttk.Label(top,text="Ekranı gözlemler • yazıları tanır • oyun durumunu sınıflandırır",style="Status.TLabel").pack(anchor="w",pady=(3,0))
         body=ttk.Frame(root,padding=(16,4,16,12)); body.pack(fill="both",expand=True)
         left=ttk.Frame(body); left.pack(side="left",fill="both",expand=True)
         right=ttk.Frame(body,width=270); right.pack(side="right",fill="y",padx=(14,0))
@@ -45,8 +45,11 @@ class OYABrain:
         ttk.Label(right,text="CANLI DURUM",style="Header.TLabel").pack(anchor="w",pady=(0,10))
         self.status=tk.StringVar(value="Bekliyor"); ttk.Label(right,textvariable=self.status,style="Status.TLabel").pack(anchor="w")
         self.detect_var=tk.StringVar(value="OCR hazırlanıyor")
+        self.state_var=tk.StringVar(value="Durum: bekleniyor")
         ttk.Label(right,text="GÖRSEL ALGILAMA",style="Header.TLabel").pack(anchor="w",pady=(14,4))
         ttk.Label(right,textvariable=self.detect_var,style="Status.TLabel",wraplength=250).pack(anchor="w")
+        ttk.Label(right,text="DURUM ANLAMA",style="Header.TLabel").pack(anchor="w",pady=(14,4))
+        ttk.Label(right,textvariable=self.state_var,style="Status.TLabel",wraplength=250).pack(anchor="w")
         self.frame_var=tk.StringVar(value="0"); self.change_var=tk.StringVar(value="—"); self.session_var=tk.StringVar(value="—")
         for title,var in [("İşlenen kare",self.frame_var),("Ekran değişimi",self.change_var),("Oturum süresi",self.session_var)]:
             ttk.Label(right,text=title).pack(anchor="w",pady=(16,2)); ttk.Label(right,textvariable=var,font=("Segoe UI",15,"bold")).pack(anchor="w")
@@ -87,9 +90,10 @@ class OYABrain:
                             detected = " | ".join(texts[:12])
                             if detected and detected != self.last_ocr_text:
                                 self.last_ocr_text = detected
-                                record = {"time": datetime.now().isoformat(timespec="seconds"), "frame": self.frames, "recognized_text": texts[:20]}
+                                state, evidence = self.classify_screen(texts)
+                                record = {"time": datetime.now().isoformat(timespec="seconds"), "frame": self.frames, "screen_state": state, "evidence": evidence, "recognized_text": texts[:20]}
                                 self.ocr_observations.append(record)
-                                self.root.after(0, self.update_ocr, detected)
+                                self.root.after(0, self.update_ocr, detected, state, evidence)
                         except Exception as ocr_error:
                             self.root.after(0, self.set_ocr_status, "OCR hatası: " + str(ocr_error)[:90])
                     rgb=cv2.cvtColor(frame,cv2.COLOR_BGR2RGB); image=Image.fromarray(rgb); image.thumbnail((760,520))
@@ -97,9 +101,28 @@ class OYABrain:
         except Exception as e:self.root.after(0,self.capture_error,str(e))
     def set_ocr_status(self, value):
         self.detect_var.set(value)
-    def update_ocr(self, value):
+    def classify_screen(self, texts):
+        joined = " ".join(texts).casefold()
+        groups = [
+            ("Yükleniyor / geçiş", ["yükleniyor", "loading", "joining", "connecting", "teleporting", "please wait"]),
+            ("Ana menü / lobi", ["ana sayfa", "oyuna dön", "oyna", "play", "katıl", "join", "lobby", "sunucu seç", "server", "menü", "menu"]),
+            ("Oyun içi ekran", ["fps", "ping", "round", "tur:", "health", "can:", "score", "skor", "takım", "team", "ammo", "wave", "level"]),
+            ("Sonuç / maç sonu", ["victory", "defeat", "kazandın", "kaybettin", "match over", "game over", "sonuçlar", "results", "winner"]),
+        ]
+        scores = [(label, [word for word in words if word in joined]) for label, words in groups]
+        scores.sort(key=lambda item: len(item[1]), reverse=True)
+        if not scores or not scores[0][1]:
+            return "Belirsiz ekran", []
+        if len(scores) > 1 and len(scores[0][1]) == len(scores[1][1]):
+            return "Karışık / belirsiz ekran", scores[0][1] + scores[1][1]
+        return scores[0][0], scores[0][1][:8]
+    def update_ocr(self, value, state, evidence):
         self.detect_var.set(value[:220])
-        self.write_log("Ekran yazısı algılandı: " + value[:180])
+        self.state_var.set("Durum: " + state)
+        if state != self.last_state:
+            self.last_state = state
+            self.write_log("Ekran durumu: " + state + ((" (" + ", ".join(evidence[:4]) + ")") if evidence else ""))
+        self.write_log("Ekran yazısı algılandı: " + value[:140])
     def update_preview(self,photo,count,change):
         if not self.running:return
         self.last_photo=photo; self.preview.configure(image=photo,text="")
@@ -112,7 +135,7 @@ class OYABrain:
         messagebox.showerror("OYA BRAIN","Ekran yakalama başlatılamadı:\n"+err)
     def save_session(self):
         if self.started is not None:
-            payload={"app":"OYA BRAIN 1.5","mode":"visual_perception_ocr","started_at":datetime.fromtimestamp(self.started).isoformat(timespec="seconds"),"duration_seconds":round(time.time()-self.started,1),"processed_frames":self.frames,"events":self.events,"ocr_observations":self.ocr_observations,"note":"Görsel değişim ölçümleri ve ekrandaki yazıların OCR ile tanınması; model eğitimi veya oyun kontrolü değildir."}
+            payload={"app":"OYA BRAIN 1.6","mode":"visual_perception_screen_classification","started_at":datetime.fromtimestamp(self.started).isoformat(timespec="seconds"),"duration_seconds":round(time.time()-self.started,1),"processed_frames":self.frames,"events":self.events,"ocr_observations":self.ocr_observations,"latest_screen_state":self.last_state,"note":"OCR metinleri anahtar kelime kurallarıyla yaklaşık sınıflandırılır; model eğitimi veya oyun kontrolü değildir."}
             name="session_"+datetime.now().strftime("%Y%m%d_%H%M%S")+".json"
             with open(os.path.join(DATA_DIR,name),"w",encoding="utf-8") as f:json.dump(payload,f,ensure_ascii=False,indent=2)
     def open_folder(self):os.startfile(DATA_DIR)
