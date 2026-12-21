@@ -1,12 +1,12 @@
 [Setup]
 AppId={{B1A4A8E2-72B4-4F70-9C21-0B0A14A01A40}
 AppName=OYA BRAIN
-AppVersion=1.7
+AppVersion=1.8
 AppPublisher=OYA
 DefaultDirName={autopf}\OYA BRAIN
 DefaultGroupName=OYA BRAIN
 OutputDir=output
-OutputBaseFilename=OYA_BRAIN_Experience_Memory_1.7_Setup
+OutputBaseFilename=OYA_BRAIN_Play_Learn_1.8_Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -18,7 +18,7 @@ Source: "dist\OYA_BRAIN\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdir
 
 [Icons]
 Name: "{group}\OYA BRAIN"; Filename: "{app}\OYA_BRAIN.exe"
-Name: "{autodesktop}\OYA BRAIN"; Filename: "{app}\OYA_BRAIN.exe"; Tasks: desktopicon
+Name: "{autodesktop}\OYA BRAIN.exe"; Filename: "{app}\OYA_BRAIN.exe"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Masaüstü kısayolu oluştur"; GroupDescription: "Ek seçenekler:"
