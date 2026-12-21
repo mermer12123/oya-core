@@ -27,7 +27,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force output | Out-Null
-          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" installer.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
       - name: Upload Setup
         uses: actions/upload-artifact@v4
         with:
