@@ -144,8 +144,5 @@ class ModelPair:
                     return action, reason, answer[:500]
             except Exception:
                 pass
-        # Conservative fallback: never fall back to random key presses.
-        for action in allowed:
-            if action.casefold() in answer.casefold():
-                return action, "Model yanıtından güvenli eylem çıkarıldı.", answer[:500]
-        return "Bekle", "Model geçerli bir eylem döndürmedi; güvenli bekleme.", answer[:500]
+        # Conservative fallback: never infer an action from incidental words.
+        return "Bekle", "Model geçerli JSON eylemi döndürmedi; güvenli bekleme.", answer[:500]
