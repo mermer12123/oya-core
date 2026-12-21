@@ -134,16 +134,18 @@ class OYABrain:
             with open(MEMORY_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
             self.q = data.get("q_values", {})
+            self.recent_actions = data.get("recent_actions", [])[-12:]
             self.total_actions = int(data.get("total_actions", 0))
             self.total_reward = float(data.get("total_reward", 0.0))
         except Exception:
             self.q = {}
+            self.recent_actions = []
 
     def save_memory(self):
         data = {"app": "OYA BRAIN 2.0", "updated_at": datetime.now().isoformat(timespec="seconds"),
                 "q_values": self.q, "total_actions": self.total_actions, "total_reward": round(self.total_reward, 3),
                 "note": "Eylem değerleri ekran değişimi geri bildirimiyle güncellenir; bu gerçek kazanma/başarı ölçümü değildir.",
-                "models": ["LiquidAI/LFM2.5-VL-450M", "Qwen/Qwen3.5-0.8B"]}
+                "models": ["LiquidAI/LFM2.5-VL-450M", "Qwen/Qwen3.5-0.8B"], "recent_actions": self.recent_actions}
         temp = MEMORY_FILE + ".tmp"
         with open(temp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
