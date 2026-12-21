@@ -122,8 +122,8 @@ class ModelPair:
             "Yalnızca verilen gözlemlere göre karar ver; görmediğin rakip, hedef veya olay uydurma. "
             "Aynı yönü art arda seçme; yönleri ve ileri/geri hareketlerini dengeli dene. "
             "Eğer ekran lobi/menü/yükleme ise hareket etmek yerine Bekle seç. "
-            "Sadece tek satır geçerli JSON döndür: {action: eylem, reason: kısa neden}. "
-            "action şu listeden biri olmalı: " + ", ".join(allowed) + ".\\n"
+            'Sadece tek satır geçerli JSON döndür. Örnek: {"action":"İleri","reason":"açık alan"}. '
+            "action şu listeden biri olmalı: " + ", ".join(allowed) + ".\n"
             "Ekran durumu: " + str(screen_state)[:100] + "\\n"
             "Görsel analiz: " + str(screen_description)[:700] + "\\n"
             "OCR metni: " + str(ocr_text)[:400] + "\\n"
