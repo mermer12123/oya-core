@@ -26,43 +26,68 @@ class ModelPair:
         except Exception:
             pass
 
+    def download_models(self, progress_callback=None):
+        """Download both model repositories into the app's local model folder."""
+        callback = progress_callback or self._status
+        try:
+            from huggingface_hub import snapshot_download
+        except Exception as exc:
+            raise RuntimeError("İndirme altyapısı yüklenemedi: " + str(exc)) from exc
+
+        self.model_dir.mkdir(parents=True, exist_ok=True)
+        targets = [
+            ("1/2 Görme modeli indiriliyor…", VISION_MODEL_ID, self.model_dir / "LFM2.5-VL-450M"),
+            ("2/2 Karar modeli indiriliyor…", DECISION_MODEL_ID, self.model_dir / "Qwen3.5-0.8B"),
+        ]
+        for message, repo_id, target in targets:
+            callback(message)
+            target.mkdir(parents=True, exist_ok=True)
+            # huggingface_hub resumes already-downloaded files on the next attempt.
+            snapshot_download(repo_id=repo_id, local_dir=str(target))
+        callback("İki model de indirildi. Artık çevrimdışı yüklenebilir.")
+
     def load(self):
         os.environ.setdefault("HF_HOME", str(self.model_dir / "hf-cache"))
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        os.environ["TRANSFORMERS_OFFLINE"] = "1"
         os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
         try:
             import torch
             from transformers import pipeline
-            from huggingface_hub import snapshot_download
         except Exception as exc:
             raise RuntimeError(
                 "Model altyapısı yüklenemedi. Gerekli paketleri kontrol edin: " + str(exc)
             ) from exc
 
-        self.model_dir.mkdir(parents=True, exist_ok=True)
         vision_path = self.model_dir / "LFM2.5-VL-450M"
         decision_path = self.model_dir / "Qwen3.5-0.8B"
+        required = [
+            (vision_path, "LFM2.5-VL-450M"),
+            (decision_path, "Qwen3.5-0.8B"),
+        ]
+        for folder, label in required:
+            if not folder.is_dir() or not any(folder.glob("config.json")):
+                raise RuntimeError(
+                    f"{label} bulunamadı veya eksik. Önce 'Modelleri indir' düğmesine bas."
+                )
 
-        self._status("1/2 Görme modeli indiriliyor / hazırlanıyor…")
-        snapshot_download(repo_id=VISION_MODEL_ID, local_dir=str(vision_path))
-        self._status("1/2 LFM2.5-VL-450M yükleniyor…")
+        self._status("1/2 LFM2.5-VL-450M çevrimdışı yükleniyor…")
         self.vision_pipe = pipeline(
             "image-text-to-text",
             model=str(vision_path),
             device=-1,
-            model_kwargs={"torch_dtype": torch.float32},
+            model_kwargs={"torch_dtype": torch.float32, "local_files_only": True},
         )
 
-        self._status("2/2 Karar modeli indiriliyor / hazırlanıyor…")
-        snapshot_download(repo_id=DECISION_MODEL_ID, local_dir=str(decision_path))
-        self._status("2/2 Qwen3.5-0.8B yükleniyor…")
+        self._status("2/2 Qwen3.5-0.8B çevrimdışı yükleniyor…")
         self.decision_pipe = pipeline(
             "image-text-to-text",
             model=str(decision_path),
             device=-1,
-            model_kwargs={"torch_dtype": torch.float32},
+            model_kwargs={"torch_dtype": torch.float32, "local_files_only": True},
         )
         self.ready = True
-        self._status("İki model de hazır — birlikte çalışıyor.")
+        self._status("İki model de hazır — çevrimdışı çalışıyor.")
 
     @staticmethod
     def _text_from_result(result):
