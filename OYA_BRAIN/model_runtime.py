@@ -2,6 +2,7 @@ import json
 import os
 import re
 import threading
+import time
 from pathlib import Path
 
 from PIL import Image
@@ -27,23 +28,60 @@ class ModelPair:
             pass
 
     def download_models(self, progress_callback=None):
-        """Download both model repositories into the app's local model folder."""
+        """Download both model repositories with visible progress and retries."""
         callback = progress_callback or self._status
+        # Keep downloads on the regular HTTPS path and give slow connections time.
+        os.environ.setdefault("HF_HUB_ETAG_TIMEOUT", "30")
+        os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "90")
+        os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+        os.environ.setdefault("HF_HOME", str(self.model_dir / "hf-cache"))
         try:
             from huggingface_hub import snapshot_download
+            from tqdm.auto import tqdm
         except Exception as exc:
             raise RuntimeError("İndirme altyapısı yüklenemedi: " + str(exc)) from exc
 
+        last_report = [0.0]
+        class GuiTqdm(tqdm):
+            def update(self, n=1):
+                result = super().update(n)
+                now = time.monotonic()
+                if self.total and now - last_report[0] >= 1.0:
+                    last_report[0] = now
+                    percent = min(100, int(self.n * 100 / self.total))
+                    name = str(self.desc or "Dosya").replace("\\n", " ")[:55]
+                    callback(f"{name}: %{percent} indirildi")
+                return result
+
         self.model_dir.mkdir(parents=True, exist_ok=True)
         targets = [
-            ("1/2 Görme modeli indiriliyor…", VISION_MODEL_ID, self.model_dir / "LFM2.5-VL-450M"),
-            ("2/2 Karar modeli indiriliyor…", DECISION_MODEL_ID, self.model_dir / "Qwen3.5-0.8B"),
+            ("1/2 Görme modeli", VISION_MODEL_ID, self.model_dir / "LFM2.5-VL-450M"),
+            ("2/2 Karar modeli", DECISION_MODEL_ID, self.model_dir / "Qwen3.5-0.8B"),
         ]
         for message, repo_id, target in targets:
-            callback(message)
             target.mkdir(parents=True, exist_ok=True)
-            # huggingface_hub resumes already-downloaded files on the next attempt.
-            snapshot_download(repo_id=repo_id, local_dir=str(target))
+            last_error = None
+            for attempt in range(1, 4):
+                callback(f"{message} indiriliyor — deneme {attempt}/3")
+                try:
+                    snapshot_download(
+                        repo_id=repo_id,
+                        local_dir=str(target),
+                        max_workers=2,
+                        tqdm_class=GuiTqdm,
+                    )
+                    last_error = None
+                    break
+                except Exception as exc:
+                    last_error = exc
+                    callback(f"{message}: bağlantı hatası ({attempt}/3): {str(exc)[:110]}")
+                    if attempt < 3:
+                        time.sleep(3 * attempt)
+            if last_error is not None:
+                raise RuntimeError(
+                    f"{repo_id} indirilemedi. İnternet bağlantısını kontrol edip yeniden deneyin. "
+                    f"İndirilen dosyalar korunur. Ayrıntı: {str(last_error)[:220]}"
+                ) from last_error
         callback("İki model de indirildi. Artık çevrimdışı yüklenebilir.")
 
     def load(self):
