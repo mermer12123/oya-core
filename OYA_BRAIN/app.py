@@ -265,7 +265,8 @@ class OYABrain:
                 self.root.after(0, self.write_log, "Model karar hatası: " + str(e)[:180])
                 action = "Bekle"
                 time.sleep(1.0)
-            keys = ACTIONS[action]
+            if not self.playing:
+                break
             keys = ACTIONS[action]
             try:
                 for key in keys:
@@ -400,7 +401,7 @@ class OYABrain:
 
     def save_session(self):
         if self.started is not None:
-            payload = {"app": "OYA BRAIN 1.8", "mode": "visual_perception_and_exploration_control",
+            payload = {"app": "OYA BRAIN 2.0", "mode": "visual_perception_and_exploration_control",
                        "started_at": datetime.fromtimestamp(self.started).isoformat(timespec="seconds"),
                        "duration_seconds": round(time.time() - self.started, 1), "processed_frames": self.frames,
                        "total_actions": self.total_actions, "events": self.events, "ocr_observations": self.ocr_observations,
