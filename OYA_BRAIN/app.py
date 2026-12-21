@@ -54,6 +54,7 @@ class OYABrain:
         self.last_action = "Bekle"
         self.model_pair = None
         self.model_loading = False
+        self.model_downloading = False
         self.model_error = ""
         self.model_ready = threading.Event()
         self.latest_frame = None
@@ -91,6 +92,8 @@ class OYABrain:
         self.start_btn.pack(side="left")
         self.play_btn = ttk.Button(controls, text="OYNA + ÖĞREN", command=self.start_playing)
         self.play_btn.pack(side="left", padx=8)
+        self.download_btn = ttk.Button(controls, text="Modelleri indir", command=self.download_models)
+        self.download_btn.pack(side="left")
         self.stop_btn = ttk.Button(controls, text="Durdur", command=self.stop, state="disabled")
         self.stop_btn.pack(side="left")
         ttk.Button(controls, text="Deneyim klasörünü aç", command=self.open_folder).pack(side="right")
@@ -118,7 +121,7 @@ class OYABrain:
         ttk.Label(right, text="DENEYİM KAYDI", style="Header.TLabel").pack(anchor="w")
         self.log = tk.Text(right, width=34, height=13, bg="#20242d", fg="#d9dee8", insertbackground="white", relief="flat", wrap="word", font=("Consolas", 9))
         self.log.pack(fill="both", expand=True, pady=(8, 0))
-        self.write_log("OYA BRAIN 2.0 hazır. İki model ilk oynama başlangıcında hazırlanır.")
+        self.write_log("OYA BRAIN 2.0 hazır. Önce 'Modelleri indir' düğmesine bas; indirme bir kez yapılır.")
         self.write_log("Oyun penceresini öne getir. Başlatınca 5 saniye içinde Roblox'a geç.")
         self.write_log("F8: OYA BRAIN'i anında durdur.")
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -212,6 +215,33 @@ class OYABrain:
             self.save_session()
             self.save_memory()
             self.write_log("Durduruldu. Oturum ve öğrenme belleği kaydedildi.")
+
+    def download_models(self):
+        if self.model_downloading or self.model_loading:
+            return
+        self.model_downloading = True
+        self.download_btn.configure(state="disabled")
+        model_dir = os.path.join(os.getenv("LOCALAPPDATA", APP_DIR), "OYA BRAIN", "models")
+
+        def report(message):
+            self.root.after(0, self.write_log, message)
+            self.root.after(0, self.status.set, message)
+
+        def worker():
+            try:
+                downloader = ModelPair(model_dir, status_callback=report)
+                downloader.download_models(progress_callback=report)
+                self.root.after(0, self.write_log, "Model indirme tamamlandı. OYA BRAIN artık modelleri yerelden yükleyebilir.")
+                self.root.after(0, self.status.set, "Modeller indirildi — OYNA + ÖĞREN'e basabilirsin.")
+            except Exception as exc:
+                message = str(exc)
+                self.root.after(0, self.write_log, "Model indirme hatası: " + message[:220])
+                self.root.after(0, self.status.set, "İndirme tamamlanamadı. Tekrar deneyebilirsin.")
+            finally:
+                self.model_downloading = False
+                self.root.after(0, self.download_btn.configure, {"state": "normal"})
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def ensure_models(self):
         if self.model_pair is not None or self.model_loading:
