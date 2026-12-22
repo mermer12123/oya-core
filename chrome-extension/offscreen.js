@@ -1,4 +1,4 @@
-let socket=null,context=null,source=null,worklet=null,stream=null;
+let socket=null,context=null,source=null,worklet=null,stream=null;\nlet playbackQueue=Promise.resolve();
 const send=(type,extra={})=>chrome.runtime.sendMessage({type,...extra});
 async function start(streamId,voiceProfile){
   stream=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:"tab",chromeMediaSourceId:streamId}},video:false});
@@ -26,7 +26,7 @@ async function start(streamId,voiceProfile){
 function stop(){
   try{socket?.close();}catch{}
   try{worklet?.disconnect();source?.disconnect();stream?.getTracks().forEach(t=>t.stop());context?.close();}catch{}
-  socket=null;context=null;source=null;worklet=null;stream=null;
+  socket=null;context=null;source=null;worklet=null;stream=null;playbackQueue=Promise.resolve();
 }
 chrome.runtime.onMessage.addListener((m)=>{
   if(m?.target!=="offscreen")return;
