@@ -9,7 +9,7 @@ chrome.runtime.onMessage.addListener((m,_sender,reply)=>{
    const tab=await chrome.tabs.get(m.tabId);
    const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tab.id});
    await ensureOffscreen();
-   chrome.runtime.sendMessage({target:"offscreen",type:"OYA_DUB_CAPTURE",streamId});
+   chrome.runtime.sendMessage({target:"offscreen",type:"OYA_DUB_CAPTURE",streamId,voiceProfile:m.voiceProfile||"tr_m_01"});
    reply({ok:true});
   }catch(e){reply({ok:false,error:e.message});}})();
   return true;
