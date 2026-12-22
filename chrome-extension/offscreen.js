@@ -19,7 +19,7 @@ async function start(streamId,voiceProfile){
   await context.audioWorklet.addModule(chrome.runtime.getURL("pcm-worklet.js"));
   source=context.createMediaStreamSource(stream);
   worklet=new AudioWorkletNode(context,"oya-pcm");
-  source.connect(worklet);
+  source.connect(worklet);\n  worklet.connect(context.destination);
   socket=new WebSocket("ws://127.0.0.1:8766/live?profile="+encodeURIComponent(voiceProfile||"auto"));
   socket.binaryType="arraybuffer";
   socket.onopen=()=>send("OYA_DUB_ENGINE_CONNECTED");
