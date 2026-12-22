@@ -1,19 +1,12 @@
-# OYA DUB Chrome Extension
+# OYA DUB Chrome Extension 0.2.0
+Chrome Manifest V3 eklentisi; kullanıcı düğmesine bastığında aktif sekmenin sesini Chrome tabCapture API ile alır ve localhost üzerindeki OYA DUB motoruna PCM ses gönderir. Orijinal ses AudioContext çıkışına bağlanmaz; Türkçe ses motor yanıtı olarak çalınır.
 
-İlk iskelet sürümüdür. Chrome'da aktif sekmede görünür HTML5 video olup olmadığını algılar ve video başlığı, kaynak alan adı, süre ve oynatma konumunu popup'ta gösterir.
+## Kurulum
+1. `oya-dub-engine/setup.bat` dosyasını bir kez çalıştır.
+2. `oya-dub-engine/run.bat` ile motoru aç.
+3. Chrome'da `chrome://extensions` → Geliştirici modu → Paketlenmemiş öğe yükle.
+4. `chrome-extension` klasörünü seç.
+5. İşlemeye yetkili olduğun, DRM koruması olmayan bir videoyu aç. Eklenti simgesine basıp Türkçe dublajı başlat.
 
-## Kurulum (geliştirici modu)
-1. Bu klasörü bilgisayarına indir.
-2. Chrome'da `chrome://extensions` adresini aç.
-3. Sağ üstten **Geliştirici modu** seçeneğini aç.
-4. **Paketlenmemiş öğe yükle** seçeneğine bas.
-5. `chrome-extension` klasörünü seç.
-
-## Şu anki kapsam
-- Manifest V3.
-- Aktif sekmede HTML5 video algılama.
-- Video başlığı, alan adı, süre ve oynatma konumunu gösterme.
-- Video içeriğini indirmez, sayfa korumasını aşmaz ve ses akışını henüz yakalamaz.
-
-## Sonraki geliştirme
-OYA DUB masaüstü uygulamasına açıkça başlatılan yerel bağlantı eklenmesi; izinli video kaynaklarında ses işleme; konuşmacı ayrımı, Türkçe çeviri, karaktere yakın lisanslı/özgün ses profilleri ve senkronize dublaj oynatma.
+## Bilinen sınırlar
+Bu ilk uçtan uca prototipte İngilizce konuşma tanıma/çeviri ve genel bir Türkçe neural ses vardır. Karakter bazlı konuşmacı ayrımı, karaktere özgü tutarlı ses profilleri, hassas dudak senkronu ve düşük gecikme henüz tamamlanmadı. Edge TTS ses üretimi için internet gerekir. Koruma/DRM atlatılmaz.
