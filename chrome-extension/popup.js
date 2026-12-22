@@ -1,49 +1,34 @@
-const titleEl = document.getElementById("videoTitle");
-const metaEl = document.getElementById("videoMeta");
-const button = document.getElementById("startButton");
-const dot = document.getElementById("statusDot");
-const note = document.getElementById("note");
-
-let active = false;
-let currentTabId = null;
-
-function formatTime(seconds) {
-  if (!seconds) return "Süre bilgisi yok";
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${String(s).padStart(2, "0")}`;
+const titleEl=document.getElementById("videoTitle"),metaEl=document.getElementById("videoMeta"),button=document.getElementById("startButton"),dot=document.getElementById("statusDot"),note=document.getElementById("note"),transcript=document.getElementById("transcript");
+let tabId=null,running=false;
+async function checkEngine(){try{const r=await fetch("http://127.0.0.1:8765/health");return r.ok;}catch{return false;}}
+async function init(){
+ const [tab]=await chrome.tabs.query({active:true,currentWindow:true});tabId=tab?.id??null;
+ if(!tabId){titleEl.textContent="Sekme bulunamadı";button.disabled=true;return;}
+ titleEl.textContent=tab.title||"Aktif sekme";
+ try{const r=await chrome.tabs.sendMessage(tabId,{type:"OYA_DUB_GET_VIDEO"});const v=r?.video;
+ if(v)metaEl.textContent=v.source+" · "+(v.paused?"Duraklatıldı":"Oynatılıyor");
+ else metaEl.textContent="Sayfada HTML5 video bulunamadı (bazı oynatıcılar desteklenmeyebilir).";
+ }catch{metaEl.textContent="Bu Chrome sayfasında video algılanamıyor.";}
+ const ok=await checkEngine();dot.classList.toggle("on",ok);
+ button.disabled=!ok;button.textContent=ok?"Türkçe dublajı başlat":"OYA DUB motoru kapalı";
+ note.textContent=ok?"Motor hazır. Başlat'a basınca bu sekmenin sesi yakalanır; orijinal ses çıkışa verilmez.":"Önce oya-dub-engine klasöründeki run.bat dosyasını çalıştır.";
 }
-
-async function init() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  currentTabId = tab?.id ?? null;
-  if (!currentTabId) {
-    titleEl.textContent = "Sekme bulunamadı";
-    metaEl.textContent = "Bir video sekmesi aç.";
-    return;
-  }
-  try {
-    const response = await chrome.tabs.sendMessage(currentTabId, { type: "OYA_DUB_GET_VIDEO" });
-    const video = response?.video;
-    if (!video) {
-      titleEl.textContent = "Desteklenen video bulunamadı";
-      metaEl.textContent = "Bu sayfada algılanabilir bir HTML5 video yok.";
-      button.textContent = "Video bekleniyor";
-      button.disabled = true;
-      return;
-    }
-    titleEl.textContent = video.title;
-    metaEl.textContent = `${video.source} · ${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
-    button.disabled = false;
-    button.textContent = "Dublaj motoru henüz bağlı değil";
-    button.disabled = true;
-    dot.classList.add("on");
-    note.textContent = "Video algılandı. Bu yapı şu anda yalnızca video bilgisini algılar; ses yakalama ve Türkçe dublaj masaüstü motoru eklendiğinde etkinleşecek.";
-  } catch {
-    titleEl.textContent = "Bu sayfa okunamıyor";
-    metaEl.textContent = "Chrome'un dahili sayfalarında video algılama desteklenmez.";
-    button.disabled = true;
-  }
-}
-
+button.addEventListener("click",async()=>{
+ if(!tabId)return;
+ if(!running){
+  button.disabled=true;button.textContent="Bağlanıyor…";
+  const r=await chrome.runtime.sendMessage({type:"OYA_DUB_START",tabId});
+  if(r?.ok){running=true;button.textContent="Dublajı durdur";note.textContent="OYA DUB çalışıyor. İlk konuşmanın çevrilmesi birkaç saniye sürebilir.";}
+  else{button.textContent="Başlatılamadı";note.textContent=r?.error||"Motor bağlantısı kurulamadı.";}
+  button.disabled=false;
+ }else{
+  await chrome.runtime.sendMessage({type:"OYA_DUB_STOP"});running=false;button.textContent="Türkçe dublajı başlat";note.textContent="Dublaj durduruldu.";
+ }
+});
+chrome.runtime.onMessage.addListener(m=>{
+ if(m?.type==="OYA_DUB_ENGINE_CONNECTED"){dot.classList.add("on");note.textContent="Yerel motor bağlandı. Ses işleniyor.";}
+ if(m?.type==="OYA_DUB_TRANSCRIPT"){transcript.textContent="Türkçe: "+m.text;}
+ if(m?.type==="OYA_DUB_ERROR"){note.textContent="Hata: "+m.message;}
+ if(m?.type==="OYA_DUB_STOPPED"){running=false;button.textContent="Türkçe dublajı başlat";}
+});
 init();
