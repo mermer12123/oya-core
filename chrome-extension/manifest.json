@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "OYA DUB",
+  "version": "0.4.0",
+  "description": "Aktif sekme sesini izinle yakalayıp yerel OYA DUB motoruyla Türkçeye seslendirir.",
+  "minimum_chrome_version": "116",
+  "action": {"default_title":"OYA DUB","default_popup":"popup.html"},
+  "background": {"service_worker":"service-worker.js"},
+  "permissions": ["activeTab","storage","tabCapture","offscreen"],
+  "host_permissions": ["http://127.0.0.1:8766/*","ws://127.0.0.1:8766/*"],
+  "content_scripts": [{"matches":["http://*/*","https://*/*"],"js":["content.js"],"run_at":"document_idle"}]
+}
