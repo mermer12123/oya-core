@@ -17,7 +17,7 @@ async function start(streamId,voiceProfile){
       const blob=new Blob([bytes],{type:"audio/mpeg"});
       const url=URL.createObjectURL(blob); const audio=new Audio(url);
       audio.onended=()=>URL.revokeObjectURL(url); audio.play().catch(()=>{});
-      send("OYA_DUB_TRANSCRIPT",{source:msg.source,text:msg.text});
+      send("OYA_DUB_TRANSCRIPT",{source:msg.source,text:msg.text,speaker:msg.speaker,speakerCount:msg.speaker_count,profile:msg.profile});
     } else if(msg.type==="error") send("OYA_DUB_ERROR",{message:msg.message});
   };
   worklet.port.onmessage=e=>{if(socket?.readyState===WebSocket.OPEN)socket.send(e.data);};
