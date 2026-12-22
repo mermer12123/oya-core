@@ -17,3 +17,6 @@ button { width: 100%; border: 0; border-radius: 9px; padding: 12px; background: 
 button:disabled { background: #41434a; color: #a8abb4; cursor: not-allowed; }
 .note { color: #9da1aa; font-size: 10px; line-height: 1.5; margin: 11px 2px; }
 footer { color: #666b75; font-size: 9px; text-align: center; margin-top: 15px; }
+.voice-label { display:block; margin-top:12px; margin-bottom:6px; color:#f0f0f2; font-size:11px; font-weight:650; }
+select { width:100%; padding:10px; border:1px solid #3a3d46; border-radius:8px; background:#111318; color:#f4f4f5; font:12px "Segoe UI",Arial,sans-serif; outline:none; }
+select:focus { border-color:#e52b35; }
