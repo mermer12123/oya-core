@@ -8,7 +8,7 @@ import edge_tts
 from argostranslate import translate as argos_translate
 
 APP=FastAPI(title="OYA DUB Local Engine",version="0.2.0")
-APP.add_middleware(CORSMiddleware,allow_origins=["chrome-extension://*"],allow_methods=["*"],allow_headers=["*"])
+APP.add_middleware(CORSMiddleware,allow_origins=[],allow_origin_regex=r"chrome-extension://.*",allow_methods=["*"],allow_headers=["*"])
 MODEL_SIZE=os.getenv("OYA_WHISPER_MODEL","base")
 DEVICE=os.getenv("OYA_WHISPER_DEVICE","cpu")
 COMPUTE=os.getenv("OYA_WHISPER_COMPUTE","int8")
