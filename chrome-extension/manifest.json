@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "OYA DUB",
+  "version": "0.1.0",
+  "description": "OYA DUB tarayıcı eklentisi — desteklenen videolar için masaüstü dublaj motoruna hazırlık.",
+  "action": {
+    "default_title": "OYA DUB",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["activeTab", "storage"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
