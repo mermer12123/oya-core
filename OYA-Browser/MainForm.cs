@@ -68,8 +68,13 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
         var row=new TableLayoutPanel{Dock=DockStyle.Top,Height=42,ColumnCount=8,RowCount=1,Padding=new Padding(2),BackColor=bar};
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,58));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
         var back=MakeButton("‹");var forward=MakeButton("›");var reload=MakeButton("↻");var home=MakeButton("⌂");var go=MakeButton("Git",52);var plus=MakeButton("+");var close=MakeButton("×");
-        address.Dock=DockStyle.Fill;address.Margin=new Padding(5,3,5,3);address.BackColor=surface;address.ForeColor=Color.White;address.BorderStyle=BorderStyle.FixedSingle;address.Font=new Font("Segoe UI",10);address.PlaceholderText="Ara veya adres gir";
-        Control[] navControls={back,forward,reload,home,address,go,plus,close};for(int i=0;i<navControls.Length;i++){navControls[i].Dock=DockStyle.Fill;navControls[i].Margin=new Padding(3);row.Controls.Add(navControls[i],i,0);}top.Controls.Add(row);
+        var addressHost=new RoundedPanel{Dock=DockStyle.Fill,Margin=new Padding(7,5,7,5),BackColor=Color.FromArgb(38,39,47),CornerRadius=16,Padding=new Padding(10,1,10,1)};
+        var addressInner=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,BackColor=Color.Transparent,Margin=Padding.Empty,Padding=Padding.Empty};
+        addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,25));addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var addressIcon=new Label{Text="⌕",Dock=DockStyle.Fill,ForeColor=Color.FromArgb(172,174,185),Font=new Font("Segoe UI Symbol",16),TextAlign=ContentAlignment.MiddleCenter,Margin=Padding.Empty};
+        address.Dock=DockStyle.Fill;address.Margin=Padding.Empty;address.BackColor=Color.FromArgb(38,39,47);address.ForeColor=Color.White;address.BorderStyle=BorderStyle.None;address.Font=new Font("Segoe UI",10.5F);address.PlaceholderText="Ara veya adres gir";
+        addressInner.Controls.Add(addressIcon,0,0);addressInner.Controls.Add(address,1,0);addressHost.Controls.Add(addressInner);
+        Control[] navControls={back,forward,reload,home,addressHost,go,plus,close};for(int i=0;i<navControls.Length;i++){navControls[i].Dock=DockStyle.Fill;navControls[i].Margin=new Padding(3);row.Controls.Add(navControls[i],i,0);}top.Controls.Add(row);
         var line=new Panel{Dock=DockStyle.Bottom,Height=3,BackColor=red};status.Dock=DockStyle.Bottom;status.Height=22;status.ForeColor=Color.Silver;status.Text="OYA Browser · Chromium motoru";status.TextAlign=ContentAlignment.MiddleLeft;top.Controls.Add(status);top.Controls.Add(line);
 
         var side=new FlowLayoutPanel{Dock=DockStyle.Left,Width=54,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=Color.FromArgb(22,22,27),Padding=new Padding(6,12,6,6)};
@@ -114,4 +119,23 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
     private async Task GoHomeAsync(){if(Current() is{} w)w.NavigateToString(Dashboard);await Task.CompletedTask;}
     private void SyncAddress(){address.Text=Current()?.Source?.ToString()??"";}
     private void CloseTab(){if(tabs.SelectedTab is not{} p)return;(p.Tag as WebView2)?.Dispose();tabs.TabPages.Remove(p);if(tabs.TabPages.Count==0)_=AddTabAsync();}
+}
+
+internal sealed class RoundedPanel : Panel
+{
+    public int CornerRadius { get; set; } = 14;
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using var path = new System.Drawing.Drawing2D.GraphicsPath();
+        int d = CornerRadius * 2;
+        path.AddArc(0, 0, d, d, 180, 90);
+        path.AddArc(Width - d - 1, 0, d, d, 270, 90);
+        path.AddArc(Width - d - 1, Height - d - 1, d, d, 0, 90);
+        path.AddArc(0, Height - d - 1, d, d, 90, 90);
+        path.CloseFigure();
+        Region = new Region(path);
+    }
 }
