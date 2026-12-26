@@ -1,6 +1,7 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Drawing;
+using System.Runtime.InteropServices;
 
 namespace OYABrowser;
 
@@ -9,6 +10,7 @@ public sealed class MainForm : Form
     private readonly List<BrowserTab> browserTabs = new();
     private BrowserTab? activeTab;
     private readonly FlowLayoutPanel tabStrip = new();
+    private readonly Panel topBar = new();
     private readonly Panel contentArea = new();
     private readonly TextBox address = new();
     private readonly Label status = new();
@@ -43,6 +45,7 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
     public MainForm()
     {
         Text = "OYA Browser";
+        FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(900,600);
         Size = new Size(1280,820);
@@ -70,8 +73,8 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
         var root = new TableLayoutPanel { Dock=DockStyle.Fill, BackColor=dark, ColumnCount=2, RowCount=3, Margin=Padding.Empty, Padding=Padding.Empty };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,54));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,40));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
 
         var side = new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, BackColor=Color.FromArgb(22,22,27), Padding=new Padding(6,12,6,6), Margin=Padding.Empty };
@@ -79,12 +82,26 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
         side.Controls.AddRange(new Control[]{sideHome,sideFav,sideHistory});
         root.Controls.Add(side,0,0); root.SetRowSpan(side,3);
 
+        topBar.Dock=DockStyle.Fill; topBar.BackColor=Color.FromArgb(21,21,26); topBar.Margin=Padding.Empty;
         tabStrip.Dock=DockStyle.Fill; tabStrip.BackColor=Color.FromArgb(21,21,26);
         tabStrip.FlowDirection=FlowDirection.LeftToRight; tabStrip.WrapContents=false; tabStrip.AutoScroll=true;
-        tabStrip.Padding=new Padding(7,4,7,2); tabStrip.Margin=Padding.Empty;
-        root.Controls.Add(tabStrip,1,0);
+        tabStrip.Padding=new Padding(7,5,7,2); tabStrip.Margin=Padding.Empty;
+        var windowButtons=new FlowLayoutPanel { Dock=DockStyle.Right, Width=138, Height=40, FlowDirection=FlowDirection.LeftToRight,
+            WrapContents=false, BackColor=Color.FromArgb(21,21,26), Padding=Padding.Empty, Margin=Padding.Empty };
+        var minimize=MakeWindowButton("—");
+        var maximize=MakeWindowButton("□");
+        var close=MakeWindowButton("×");
+        close.FlatAppearance.MouseOverBackColor=Color.FromArgb(196,43,55);
+        windowButtons.Controls.AddRange(new Control[]{minimize,maximize,close});
+        minimize.Click+=(_,_)=>WindowState=FormWindowState.Minimized;
+        maximize.Click+=(_,_)=>ToggleMaximize();
+        close.Click+=(_,_)=>Close();
+        topBar.Controls.Add(tabStrip); topBar.Controls.Add(windowButtons);
+        topBar.MouseDown+=TopBar_MouseDown; tabStrip.MouseDown+=TopBar_MouseDown;
+        topBar.DoubleClick+=(_,_)=>ToggleMaximize();
+        root.Controls.Add(topBar,1,0);
 
-        var toolbar=new Panel { Dock=DockStyle.Fill, BackColor=bar, Padding=new Padding(7,7,7,6), Margin=Padding.Empty };
+        var toolbar=new Panel { Dock=DockStyle.Fill, BackColor=bar, Padding=new Padding(7,4,7,4), Margin=Padding.Empty };
         var row=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=7, RowCount=1, BackColor=bar, Margin=Padding.Empty };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42)); row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42)); row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
@@ -92,12 +109,12 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
         var back=MakeButton("‹"); var forward=MakeButton("›"); var reload=MakeButton("↻"); var home=MakeButton("⌂");
         var go=MakeButton("Git",52); var plus=MakeButton("+");
-        var addressHost=new RoundedPanel { Dock=DockStyle.Fill, Margin=new Padding(5,3,5,3), BackColor=Color.FromArgb(32,33,36), CornerRadius=18, Padding=new Padding(12,1,12,1) };
+        var addressHost=new RoundedPanel { Dock=DockStyle.Fill, Margin=new Padding(5,2,5,2), BackColor=Color.FromArgb(32,33,36), CornerRadius=14, Padding=new Padding(10,0,10,0) };
         var addressInner=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1, BackColor=Color.Transparent, Margin=Padding.Empty, Padding=Padding.Empty };
         addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,28)); addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         var addressIcon=new Label { Text="ⓘ", Dock=DockStyle.Fill, ForeColor=Color.FromArgb(189,193,198), Font=new Font("Segoe UI",11F), TextAlign=ContentAlignment.MiddleCenter, Margin=Padding.Empty };
         address.Dock=DockStyle.Fill; address.Margin=Padding.Empty; address.BackColor=Color.FromArgb(32,33,36);
-        address.ForeColor=Color.White; address.BorderStyle=BorderStyle.None; address.Font=new Font("Segoe UI",10F);
+        address.ForeColor=Color.White; address.BorderStyle=BorderStyle.None; address.Font=new Font("Segoe UI",9F);
         address.PlaceholderText="Google’da arayın veya URL yazın";
         addressInner.Controls.Add(addressIcon,0,0); addressInner.Controls.Add(address,1,0); addressHost.Controls.Add(addressInner);
         Control[] nav={back,forward,reload,home,addressHost,go,plus};
@@ -114,6 +131,60 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
         sideHome.Click+=async(_,_)=>await GoHomeAsync();
         sideFav.Click+=(_,_)=>NavigateCurrent("https://www.google.com");
         sideHistory.Click+=(_,_)=>NavigateCurrent("edge://history/");
+    }
+
+    private Button MakeWindowButton(string text)
+    {
+        var b=new Button { Text=text, Width=46, Height=40, Margin=Padding.Empty, Padding=Padding.Empty,
+            FlatStyle=FlatStyle.Flat, BackColor=Color.FromArgb(21,21,26), ForeColor=Color.White,
+            Font=new Font("Segoe UI",10F), Cursor=Cursors.Hand };
+        b.FlatAppearance.BorderSize=0;
+        b.FlatAppearance.MouseOverBackColor=Color.FromArgb(65,65,74);
+        return b;
+    }
+
+    private void ToggleMaximize()
+    {
+        WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;
+    }
+
+    private void TopBar_MouseDown(object? sender,MouseEventArgs e)
+    {
+        if(e.Button!=MouseButtons.Left || WindowState==FormWindowState.Maximized)return;
+        ReleaseCapture();
+        SendMessage(Handle,0xA1,new IntPtr(2),IntPtr.Zero);
+    }
+
+    [DllImport("user32.dll")] private static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam);
+
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_NCHITTEST=0x84;
+        const int HTLEFT=10, HTRIGHT=11, HTTOP=12, HTTOPLEFT=13, HTTOPRIGHT=14,
+            HTBOTTOM=15, HTBOTTOMLEFT=16, HTBOTTOMRIGHT=17;
+        if(m.Msg==WM_NCHITTEST && WindowState!=FormWindowState.Maximized)
+        {
+            base.WndProc(ref m);
+            if((int)m.Result==0)
+            {
+                long p=m.LParam.ToInt64();
+                int x=unchecked((short)(p&0xffff)), y=unchecked((short)((p>>16)&0xffff));
+                var r=RectangleToScreen(ClientRectangle);
+                const int grip=7;
+                bool left=x<r.Left+grip, right=x>=r.Right-grip, top=y<r.Top+grip, bottom=y>=r.Bottom-grip;
+                if(top&&left)m.Result=(IntPtr)HTTOPLEFT;
+                else if(top&&right)m.Result=(IntPtr)HTTOPRIGHT;
+                else if(bottom&&left)m.Result=(IntPtr)HTBOTTOMLEFT;
+                else if(bottom&&right)m.Result=(IntPtr)HTBOTTOMRIGHT;
+                else if(left)m.Result=(IntPtr)HTLEFT;
+                else if(right)m.Result=(IntPtr)HTRIGHT;
+                else if(top)m.Result=(IntPtr)HTTOP;
+                else if(bottom)m.Result=(IntPtr)HTBOTTOM;
+            }
+            return;
+        }
+        base.WndProc(ref m);
     }
 
     private Button MakeTabButton(string title)
