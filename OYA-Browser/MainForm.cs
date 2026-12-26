@@ -7,6 +7,7 @@ namespace OYABrowser;
 public sealed class MainForm : Form
 {
     private readonly TabControl tabs = new();
+    private Panel? browserToolbar;
     private readonly TextBox address = new();
     private readonly Label status = new();
     private readonly Color dark = Color.FromArgb(18,18,22);
@@ -79,21 +80,22 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
 
         var side=new FlowLayoutPanel{Dock=DockStyle.Left,Width=54,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=Color.FromArgb(22,22,27),Padding=new Padding(6,12,6,6)};
         var sideHome=MakeButton("⌂",40);var sideFav=MakeButton("☆",40);var sideHistory=MakeButton("◷",40);side.Controls.AddRange(new Control[]{sideHome,sideFav,sideHistory});
-        tabs.Dock=DockStyle.Fill;tabs.Padding=new Point(16,5);
-        Controls.Add(tabs);Controls.Add(side);Controls.Add(top);top.BringToFront();
+        tabs.Dock=DockStyle.Fill;tabs.Padding=new Point(16,5);tabs.Appearance=TabAppearance.Normal;tabs.SizeMode=TabSizeMode.Normal;
+        browserToolbar=top;
+        Controls.Add(tabs);Controls.Add(side);
 
         back.Click+=(_,_)=>Current()?.GoBack();forward.Click+=(_,_)=>Current()?.GoForward();reload.Click+=(_,_)=>Current()?.Reload();
         home.Click+=async(_,_)=>await GoHomeAsync();go.Click+=async(_,_)=>await NavigateAsync();plus.Click+=async(_,_)=>await AddTabAsync();close.Click+=(_,_)=>CloseTab();
         address.KeyDown+=async(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;await NavigateAsync();}};
         sideHome.Click+=async(_,_)=>await GoHomeAsync();sideFav.Click+=(_,_)=>NavigateCurrent("https://www.google.com");sideHistory.Click+=(_,_)=>NavigateCurrent("edge://history/");
-        tabs.SelectedIndexChanged+=(_,_)=>SyncAddress();
+        tabs.SelectedIndexChanged+=(_,_)=>{if(tabs.SelectedTab is{} selected && browserToolbar is not null){browserToolbar.Parent=selected;browserToolbar.Dock=DockStyle.Top;browserToolbar.BringToFront();}SyncAddress();};
     }
 
     private WebView2? Current()=>tabs.SelectedTab?.Tag as WebView2;
     private async Task AddTabAsync(string? url=null)
     {
         var page=new TabPage("Yeni sekme"){BackColor=dark};var web=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=dark};
-        page.Tag=web;page.Controls.Add(web);tabs.TabPages.Add(page);tabs.SelectedTab=page;
+        page.Tag=web;page.Controls.Add(web);if(browserToolbar is not null){page.Controls.Add(browserToolbar);browserToolbar.Dock=DockStyle.Top;browserToolbar.BringToFront();}tabs.TabPages.Add(page);tabs.SelectedTab=page;
         try
         {
             await web.EnsureCoreWebView2Async();
