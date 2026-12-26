@@ -1,8 +1,5 @@
-build_venv/
-installer/dist/
-installer/build/
-installer/output/
-__pycache__/
-*.pyc
-results.md
-.push_test*
+bin/
+obj/
+publish/
+.vs/
+*.user

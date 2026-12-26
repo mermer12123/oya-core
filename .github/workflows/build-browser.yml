@@ -1,0 +1,41 @@
+name: Build OYA Browser
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish Windows x64 app
+        shell: pwsh
+        run: |
+          dotnet restore OYA-Browser/OYA-Browser.csproj
+          dotnet publish OYA-Browser/OYA-Browser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish/app
+      - name: Download WebView2 runtime bootstrapper
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "publish/MicrosoftEdgeWebView2Setup.exe"
+      - name: Install Inno Setup
+        uses: Minionguyjpro/Inno-Setup-Action@v1.2.5
+        with:
+          path: installer/OYA-Browser.iss
+          options: /O+
+      - name: Verify setup
+        shell: pwsh
+        run: |
+          if (!(Test-Path "publish/OYABrowserSetup.exe")) { throw "Setup EXE was not created." }
+          Get-Item "publish/OYABrowserSetup.exe" | Format-List Name,Length
+      - name: Publish installer release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: pwsh
+        run: |
+          $tag = "v1.0.${{ github.run_number }}"
+          gh release create $tag "publish/OYABrowserSetup.exe" --title "OYA Browser 1.0" --notes "OYA Browser Windows x64 setup. Ücretsiz."

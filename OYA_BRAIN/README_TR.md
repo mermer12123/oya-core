@@ -1,1 +1,0 @@
-# OYA BRAIN 1.4 — Windows Setup\n\nGitHub Actions, Windows üzerinde uygulamayı ve Inno Setup kurulum dosyasını derler. Uygulama ekranı gözlemler, görsel değişimi ölçer ve oturum kayıtlarını `%LOCALAPPDATA%\\OYA BRAIN\\experience` klasörüne kaydeder. Bu prototip model eğitmez ve Roblox'a klavye/fare girdisi göndermez.\n
