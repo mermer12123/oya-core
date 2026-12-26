@@ -6,8 +6,10 @@ namespace OYABrowser;
 
 public sealed class MainForm : Form
 {
-    private readonly TabControl tabs = new();
-    private Panel? browserToolbar;
+    private readonly List<BrowserTab> browserTabs = new();
+    private BrowserTab? activeTab;
+    private readonly FlowLayoutPanel tabStrip = new();
+    private readonly Panel contentArea = new();
     private readonly TextBox address = new();
     private readonly Label status = new();
     private readonly Color dark = Color.FromArgb(18,18,22);
@@ -65,50 +67,112 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
 
     private void BuildLayout()
     {
-        var top=new Panel{Dock=DockStyle.Top,Height=88,BackColor=bar,Padding=new Padding(8)};
-        var row=new TableLayoutPanel{Dock=DockStyle.Top,Height=46,ColumnCount=8,RowCount=1,Padding=new Padding(2),BackColor=bar};
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,58));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
-        var back=MakeButton("‹");var forward=MakeButton("›");var reload=MakeButton("↻");var home=MakeButton("⌂");var go=MakeButton("Git",52);var plus=MakeButton("+");var close=MakeButton("×");
-        var addressHost=new RoundedPanel{Dock=DockStyle.Fill,Margin=new Padding(5,4,5,4),BackColor=Color.FromArgb(32,33,36),CornerRadius=18,Padding=new Padding(12,1,12,1)};
-        var addressInner=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,BackColor=Color.Transparent,Margin=Padding.Empty,Padding=Padding.Empty};
-        addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,28));addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        var addressIcon=new Label{Text="ⓘ",Dock=DockStyle.Fill,ForeColor=Color.FromArgb(189,193,198),Font=new Font("Segoe UI",11F),TextAlign=ContentAlignment.MiddleCenter,Margin=Padding.Empty};
-        address.Dock=DockStyle.Fill;address.Margin=Padding.Empty;address.BackColor=Color.FromArgb(32,33,36);address.ForeColor=Color.White;address.BorderStyle=BorderStyle.None;address.Font=new Font("Segoe UI",10F);address.PlaceholderText="Google’da arayın veya URL yazın";
-        addressInner.Controls.Add(addressIcon,0,0);addressInner.Controls.Add(address,1,0);addressHost.Controls.Add(addressInner);
-        Control[] navControls={back,forward,reload,home,addressHost,go,plus,close};for(int i=0;i<navControls.Length;i++){navControls[i].Dock=DockStyle.Fill;navControls[i].Margin=new Padding(3);row.Controls.Add(navControls[i],i,0);}top.Controls.Add(row);
-        var line=new Panel{Dock=DockStyle.Bottom,Height=3,BackColor=red};status.Dock=DockStyle.Bottom;status.Height=22;status.ForeColor=Color.Silver;status.Text="OYA Browser · Chromium motoru";status.TextAlign=ContentAlignment.MiddleLeft;top.Controls.Add(status);top.Controls.Add(line);
+        var root = new TableLayoutPanel { Dock=DockStyle.Fill, BackColor=dark, ColumnCount=2, RowCount=3, Margin=Padding.Empty, Padding=Padding.Empty };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,54));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,54));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
 
-        var side=new FlowLayoutPanel{Dock=DockStyle.Left,Width=54,FlowDirection=FlowDirection.TopDown,WrapContents=false,BackColor=Color.FromArgb(22,22,27),Padding=new Padding(6,12,6,6)};
-        var sideHome=MakeButton("⌂",40);var sideFav=MakeButton("☆",40);var sideHistory=MakeButton("◷",40);side.Controls.AddRange(new Control[]{sideHome,sideFav,sideHistory});
-        tabs.Dock=DockStyle.Fill;tabs.Padding=new Point(16,5);tabs.Appearance=TabAppearance.Normal;tabs.SizeMode=TabSizeMode.Normal;
-        browserToolbar=top;
-        Controls.Add(tabs);Controls.Add(side);
+        var side = new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, BackColor=Color.FromArgb(22,22,27), Padding=new Padding(6,12,6,6), Margin=Padding.Empty };
+        var sideHome=MakeButton("⌂",40); var sideFav=MakeButton("☆",40); var sideHistory=MakeButton("◷",40);
+        side.Controls.AddRange(new Control[]{sideHome,sideFav,sideHistory});
+        root.Controls.Add(side,0,0); root.SetRowSpan(side,3);
 
-        back.Click+=(_,_)=>Current()?.GoBack();forward.Click+=(_,_)=>Current()?.GoForward();reload.Click+=(_,_)=>Current()?.Reload();
-        home.Click+=async(_,_)=>await GoHomeAsync();go.Click+=async(_,_)=>await NavigateAsync();plus.Click+=async(_,_)=>await AddTabAsync();close.Click+=(_,_)=>CloseTab();
+        tabStrip.Dock=DockStyle.Fill; tabStrip.BackColor=Color.FromArgb(21,21,26);
+        tabStrip.FlowDirection=FlowDirection.LeftToRight; tabStrip.WrapContents=false; tabStrip.AutoScroll=true;
+        tabStrip.Padding=new Padding(7,4,7,2); tabStrip.Margin=Padding.Empty;
+        root.Controls.Add(tabStrip,1,0);
+
+        var toolbar=new Panel { Dock=DockStyle.Fill, BackColor=bar, Padding=new Padding(7,7,7,6), Margin=Padding.Empty };
+        var row=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=7, RowCount=1, BackColor=bar, Margin=Padding.Empty };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42)); row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42)); row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,58));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
+        var back=MakeButton("‹"); var forward=MakeButton("›"); var reload=MakeButton("↻"); var home=MakeButton("⌂");
+        var go=MakeButton("Git",52); var plus=MakeButton("+");
+        var addressHost=new RoundedPanel { Dock=DockStyle.Fill, Margin=new Padding(5,3,5,3), BackColor=Color.FromArgb(32,33,36), CornerRadius=18, Padding=new Padding(12,1,12,1) };
+        var addressInner=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1, BackColor=Color.Transparent, Margin=Padding.Empty, Padding=Padding.Empty };
+        addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,28)); addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var addressIcon=new Label { Text="ⓘ", Dock=DockStyle.Fill, ForeColor=Color.FromArgb(189,193,198), Font=new Font("Segoe UI",11F), TextAlign=ContentAlignment.MiddleCenter, Margin=Padding.Empty };
+        address.Dock=DockStyle.Fill; address.Margin=Padding.Empty; address.BackColor=Color.FromArgb(32,33,36);
+        address.ForeColor=Color.White; address.BorderStyle=BorderStyle.None; address.Font=new Font("Segoe UI",10F);
+        address.PlaceholderText="Google’da arayın veya URL yazın";
+        addressInner.Controls.Add(addressIcon,0,0); addressInner.Controls.Add(address,1,0); addressHost.Controls.Add(addressInner);
+        Control[] nav={back,forward,reload,home,addressHost,go,plus};
+        for(int i=0;i<nav.Length;i++){nav[i].Dock=DockStyle.Fill;nav[i].Margin=new Padding(3);row.Controls.Add(nav[i],i,0);}
+        toolbar.Controls.Add(row); root.Controls.Add(toolbar,1,1);
+
+        contentArea.Dock=DockStyle.Fill; contentArea.BackColor=dark; contentArea.Margin=Padding.Empty;
+        root.Controls.Add(contentArea,1,2); Controls.Add(root);
+
+        back.Click+=(_,_)=>activeTab?.Web.GoBack(); forward.Click+=(_,_)=>activeTab?.Web.GoForward();
+        reload.Click+=(_,_)=>activeTab?.Web.Reload(); home.Click+=async(_,_)=>await GoHomeAsync();
+        go.Click+=async(_,_)=>await NavigateAsync(); plus.Click+=async(_,_)=>await AddTabAsync();
         address.KeyDown+=async(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;await NavigateAsync();}};
-        sideHome.Click+=async(_,_)=>await GoHomeAsync();sideFav.Click+=(_,_)=>NavigateCurrent("https://www.google.com");sideHistory.Click+=(_,_)=>NavigateCurrent("edge://history/");
-        tabs.SelectedIndexChanged+=(_,_)=>{if(tabs.SelectedTab is{} selected && browserToolbar is not null){browserToolbar.Parent=selected;browserToolbar.Dock=DockStyle.Top;browserToolbar.BringToFront();}SyncAddress();};
+        sideHome.Click+=async(_,_)=>await GoHomeAsync();
+        sideFav.Click+=(_,_)=>NavigateCurrent("https://www.google.com");
+        sideHistory.Click+=(_,_)=>NavigateCurrent("edge://history/");
     }
 
-    private WebView2? Current()=>tabs.SelectedTab?.Tag as WebView2;
+    private Button MakeTabButton(string title)
+    {
+        var b=new Button { Text=title, Width=190, Height=28, Margin=Padding.Empty, FlatStyle=FlatStyle.Flat,
+            BackColor=surface, ForeColor=Color.White, TextAlign=ContentAlignment.MiddleLeft,
+            Padding=new Padding(9,0,4,0), Cursor=Cursors.Hand };
+        b.FlatAppearance.BorderColor=Color.FromArgb(65,65,74);
+        b.FlatAppearance.MouseOverBackColor=Color.FromArgb(78,34,42);
+        return b;
+    }
+
+    private void SelectTab(BrowserTab tab)
+    {
+        if(!browserTabs.Contains(tab)) return;
+        activeTab=tab; contentArea.SuspendLayout(); contentArea.Controls.Clear();
+        tab.Web.Dock=DockStyle.Fill; contentArea.Controls.Add(tab.Web); contentArea.ResumeLayout();
+        foreach(var item in browserTabs)
+        {
+            item.TabButton.BackColor=item==tab?Color.FromArgb(48,35,41):surface;
+            item.TabButton.FlatAppearance.BorderColor=item==tab?red:Color.FromArgb(65,65,74);
+        }
+        SyncAddress();
+    }
+
+    private WebView2? Current()=>activeTab?.Web;
+
     private async Task AddTabAsync(string? url=null)
     {
-        var page=new TabPage("Yeni sekme"){BackColor=dark};var web=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=dark};
-        page.Tag=web;page.Controls.Add(web);if(browserToolbar is not null){page.Controls.Add(browserToolbar);browserToolbar.Dock=DockStyle.Top;browserToolbar.BringToFront();}tabs.TabPages.Add(page);tabs.SelectedTab=page;
+        var web=new WebView2 { Dock=DockStyle.Fill, DefaultBackgroundColor=dark };
+        var tabButton=MakeTabButton("Yeni sekme");
+        var closeButton=MakeButton("×",28); closeButton.Height=27;
+        var holder=new Panel { Width=224, Height=30, Margin=new Padding(2,0,2,0), BackColor=Color.Transparent };
+        tabButton.Location=new Point(0,0); closeButton.Location=new Point(192,0); closeButton.Width=28;
+        holder.Controls.Add(tabButton); holder.Controls.Add(closeButton);
+        var tab=new BrowserTab(web,tabButton,holder); browserTabs.Add(tab); tabStrip.Controls.Add(holder);
+        tabButton.Click+=(_,_)=>SelectTab(tab); closeButton.Click+=(_,_)=>CloseTab(tab);
+        SelectTab(tab);
         try
         {
             await web.EnsureCoreWebView2Async();
             web.CoreWebView2.Settings.IsStatusBarEnabled=false;
             web.CoreWebView2.Settings.AreDefaultContextMenusEnabled=true;
             web.CoreWebView2.Settings.AreDevToolsEnabled=true;
-            web.CoreWebView2.NavigationStarting+=(_,e)=>{if(tabs.SelectedTab==page)address.Text=e.Uri;status.Text="Yükleniyor…";};
-            web.CoreWebView2.NavigationCompleted+=(_,_)=>{if(tabs.SelectedTab==page)SyncAddress();status.Text="Hazır";};
-            web.CoreWebView2.DocumentTitleChanged+=(_,_)=>{var t=web.CoreWebView2.DocumentTitle;page.Text=string.IsNullOrWhiteSpace(t)?"Sekme":t[..Math.Min(18,t.Length)];};
+            web.CoreWebView2.NavigationStarting+=(_,ev)=>{if(activeTab==tab)address.Text=ev.Uri;status.Text="Yükleniyor…";};
+            web.CoreWebView2.NavigationCompleted+=(_,_)=>{if(activeTab==tab)SyncAddress();status.Text="Hazır";};
+            web.CoreWebView2.DocumentTitleChanged+=(_,_)=>{
+                var t=web.CoreWebView2.DocumentTitle;
+                tabButton.Text=string.IsNullOrWhiteSpace(t)?"Sekme":t[..Math.Min(18,t.Length)];
+            };
             if(url is null)web.NavigateToString(Dashboard);else web.Source=new Uri(url);
         }
-        catch(Exception ex){status.Text="WebView2 başlatılamadı";MessageBox.Show("WebView2 Runtime başlatılamadı.\n\n"+ex.Message,"OYA Browser",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+        catch(Exception ex)
+        {
+            status.Text="WebView2 başlatılamadı";
+            MessageBox.Show("WebView2 Runtime başlatılamadı.\n\n"+ex.Message,"OYA Browser",MessageBoxButtons.OK,MessageBoxIcon.Error);
+        }
     }
+
     private async Task NavigateAsync()
     {
         var s=address.Text.Trim();if(s.Length==0||Current()?.CoreWebView2 is null)return;
@@ -120,7 +184,25 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
     private void NavigateCurrent(string url){if(Current()?.CoreWebView2 is not null)Current()!.CoreWebView2.Navigate(url);}
     private async Task GoHomeAsync(){if(Current() is{} w)w.NavigateToString(Dashboard);await Task.CompletedTask;}
     private void SyncAddress(){address.Text=Current()?.Source?.ToString()??"";}
-    private void CloseTab(){if(tabs.SelectedTab is not{} p)return;(p.Tag as WebView2)?.Dispose();tabs.TabPages.Remove(p);if(tabs.TabPages.Count==0)_=AddTabAsync();}
+    private void CloseTab(BrowserTab tab)
+    {
+        int index=browserTabs.IndexOf(tab); if(index<0)return;
+        bool wasActive=activeTab==tab; browserTabs.Remove(tab); tabStrip.Controls.Remove(tab.Holder);
+        tab.Web.Dispose(); tab.Holder.Dispose();
+        if(wasActive)
+        {
+            if(browserTabs.Count>0)SelectTab(browserTabs[Math.Min(index,browserTabs.Count-1)]);
+            else{activeTab=null;contentArea.Controls.Clear();_=AddTabAsync();}
+        }
+    }
+
+    private sealed class BrowserTab
+    {
+        public WebView2 Web { get; }
+        public Button TabButton { get; }
+        public Panel Holder { get; }
+        public BrowserTab(WebView2 web,Button tabButton,Panel holder){Web=web;TabButton=tabButton;Holder=holder;}
+    }
 }
 
 internal sealed class RoundedPanel : Panel
