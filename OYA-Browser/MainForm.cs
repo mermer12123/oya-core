@@ -53,7 +53,7 @@ main{width:min(1120px,94vw);margin:0 auto 30px}.hero{display:grid;grid-template-
         KeyDown += async (_,e) =>
         {
             if(e.Control && e.KeyCode==Keys.T){e.SuppressKeyPress=true;await AddTabAsync();}
-            else if(e.Control && e.KeyCode==Keys.W){e.SuppressKeyPress=true;CloseTab();}
+            else if(e.Control && e.KeyCode==Keys.W){e.SuppressKeyPress=true;if(activeTab is not null)CloseTab(activeTab);}
             else if(e.Control && e.KeyCode==Keys.L){e.SuppressKeyPress=true;address.Focus();address.SelectAll();}
             else if(e.Control && e.KeyCode==Keys.R){e.SuppressKeyPress=true;Current()?.Reload();}
         };
