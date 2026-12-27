@@ -25,7 +25,8 @@ public sealed class MainForm : Form
 *{box-sizing:border-box}:root{--red:#e84b5b;--glass:rgba(18,20,29,.76);--line:rgba(255,255,255,.18)}
 body{margin:0;min-height:100vh;overflow-x:hidden;font-family:Segoe UI,Arial,sans-serif;color:#fff;background:#171722}
 body:before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(ellipse at 50% 42%,rgba(218,112,112,.32),transparent 36%),radial-gradient(ellipse at 85% 20%,rgba(255,173,148,.28),transparent 30%),linear-gradient(180deg,#20202d 0%,#54404b 48%,#171722 100%)}
-body:after{content:"";position:fixed;inset:0;z-index:-1;opacity:.42;background:linear-gradient(165deg,transparent 0 45%,rgba(8,9,16,.7) 46% 100%),repeating-linear-gradient(8deg,transparent 0 90px,rgba(255,255,255,.06) 91px 93px)}\n::-webkit-scrollbar{width:9px;height:0}::-webkit-scrollbar-track{background:rgba(15,16,23,.55)}::-webkit-scrollbar-thumb{background:rgba(232,75,91,.55);border:2px solid rgba(15,16,23,.55);border-radius:99px}::-webkit-scrollbar-thumb:hover{background:rgba(240,100,115,.85)}
+body:after{content:"";position:fixed;inset:0;z-index:-1;opacity:.42;background:linear-gradient(165deg,transparent 0 45%,rgba(8,9,16,.7) 46% 100%),repeating-linear-gradient(8deg,transparent 0 90px,rgba(255,255,255,.06) 91px 93px)}
+::-webkit-scrollbar{width:9px;height:0}::-webkit-scrollbar-track{background:rgba(15,16,23,.55)}::-webkit-scrollbar-thumb{background:rgba(232,75,91,.55);border:2px solid rgba(15,16,23,.55);border-radius:99px}::-webkit-scrollbar-thumb:hover{background:rgba(240,100,115,.85)}
 .top{height:62px;display:flex;align-items:center;gap:28px;padding:0 34px;background:rgba(8,9,15,.55);border-bottom:1px solid #ffffff22;backdrop-filter:blur(14px)}.brand{font-weight:900;letter-spacing:5px;text-shadow:0 0 18px #f45b69;font-size:21px}.nav{display:flex;gap:22px;font-size:13px;color:#e4dce2}.nav a{color:inherit;text-decoration:none}.nav a:hover{color:#ff8791}
 .search-wrap{width:min(760px,92vw);margin:clamp(76px,13vh,145px) auto 44px;padding:8px;border-radius:18px;background:linear-gradient(120deg,rgba(232,75,91,.75),rgba(255,255,255,.22),rgba(232,75,91,.4));box-shadow:0 14px 38px #0005}.search{width:100%;height:58px;display:flex;flex-flow:row nowrap;align-items:center;gap:10px;background:rgba(17,18,27,.94);border:1px solid #ffffff30;border-radius:13px;padding:6px 8px 6px 20px;box-shadow:inset 0 1px 0 #ffffff12}.search input{display:block;flex:1 1 auto;width:0;min-width:0;height:100%;border:0;outline:0;background:transparent;color:#fff;padding:0 10px;font-size:16px}.search input::placeholder{color:#aaa8b4}.search button{flex:0 0 auto;white-space:nowrap;border:0;border-radius:10px;background:linear-gradient(135deg,#f06473,#c52e45);color:#fff;font-weight:750;padding:12px 25px;cursor:pointer;box-shadow:0 5px 14px #d33b5040}.search button:hover{filter:brightness(1.12)}
 main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}.panel{background:var(--glass);border:1px solid var(--line);border-radius:17px;backdrop-filter:blur(18px);box-shadow:0 15px 45px #0004}.welcome{padding:24px 27px;display:flex;flex-direction:column;justify-content:center;min-height:142px}.eyebrow{font-size:11px;letter-spacing:2px;color:#ff8b97;font-weight:800}.welcome h1{font-size:30px;margin:9px 0 5px}.welcome p{margin:0;color:#d3cbd2;font-size:13px}.clock{padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:142px}.clockface{width:92px;height:92px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#555967,#11131b 72%);border:4px solid #ffffff25;box-shadow:0 8px 22px #0008;position:relative;flex:none}.hand{position:absolute;left:50%;bottom:50%;width:3px;border-radius:4px;background:#fff;transform-origin:bottom}.hour{height:25px;transform:translateX(-50%) rotate(35deg)}.minute{height:34px;transform:translateX(-50%) rotate(115deg)}.clocktext{text-align:right}.time{font-size:30px;font-weight:750}.date{font-size:13px;color:#d7d0d7;margin-top:5px}
@@ -84,7 +85,8 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
 
         topBar.Dock=DockStyle.Fill; topBar.BackColor=Color.FromArgb(21,21,26); topBar.Margin=Padding.Empty;
         tabStrip.Dock=DockStyle.Fill; tabStrip.BackColor=Color.FromArgb(21,21,26);
-        tabStrip.FlowDirection=FlowDirection.LeftToRight; tabStrip.WrapContents=false; tabStrip.AutoScroll=false;\n        tabStrip.SizeChanged+=(_,_)=>ResizeTabItems();
+        tabStrip.FlowDirection=FlowDirection.LeftToRight; tabStrip.WrapContents=false; tabStrip.AutoScroll=false;
+        tabStrip.SizeChanged+=(_,_)=>ResizeTabItems();
         tabStrip.Padding=new Padding(7,5,7,2); tabStrip.Margin=Padding.Empty;
         var windowButtons=new FlowLayoutPanel { Dock=DockStyle.Right, Width=138, Height=40, FlowDirection=FlowDirection.LeftToRight,
             WrapContents=false, BackColor=Color.FromArgb(21,21,26), Padding=Padding.Empty, Margin=Padding.Empty };
@@ -108,7 +110,10 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100)); row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,58));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
         var back=MakeButton("←"); var forward=MakeButton("→"); var reload=MakeButton("⟳"); var home=MakeButton("⌂");
-        var go=MakeButton("↵",52); var plus=MakeButton("+");\n        var tips=new ToolTip();\n        tips.SetToolTip(back,"Geri"); tips.SetToolTip(forward,"İleri"); tips.SetToolTip(reload,"Sayfayı yenile"); tips.SetToolTip(home,"Ana sayfa");\n        tips.SetToolTip(go,"Adrese git veya arama yap"); tips.SetToolTip(plus,"Yeni sekme");
+        var go=MakeButton("↵",52); var plus=MakeButton("+");
+        var tips=new ToolTip();
+        tips.SetToolTip(back,"Geri"); tips.SetToolTip(forward,"İleri"); tips.SetToolTip(reload,"Sayfayı yenile"); tips.SetToolTip(home,"Ana sayfa");
+        tips.SetToolTip(go,"Adrese git veya arama yap"); tips.SetToolTip(plus,"Yeni sekme");
         var addressHost=new RoundedPanel { Dock=DockStyle.Fill, Margin=new Padding(5,2,5,2), BackColor=Color.FromArgb(32,33,36), CornerRadius=14, Padding=new Padding(10,0,10,0) };
         var addressInner=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1, BackColor=Color.Transparent, Margin=Padding.Empty, Padding=Padding.Empty };
         addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,28)); addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
@@ -210,7 +215,24 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         SyncAddress();
     }
 
-    private void ResizeTabItems()\n    {\n        if(tabStrip.ClientSize.Width<=0 || browserTabs.Count==0)return;\n        int available=Math.Max(0,tabStrip.ClientSize.Width-18);\n        int width=Math.Clamp(available/browserTabs.Count,76,224);\n        foreach(var tab in browserTabs)\n        {\n            tab.Holder.Width=width;\n            tab.TabButton.Width=Math.Max(48,width-30);\n            if(tab.Holder.Controls.Count>1)\n            {\n                var close=tab.Holder.Controls[1];\n                close.Width=26; close.Location=new Point(width-26,0);\n            }\n        }\n    }\n\n    private WebView2? Current()=>activeTab?.Web;
+    private void ResizeTabItems()
+    {
+        if(tabStrip.ClientSize.Width<=0 || browserTabs.Count==0)return;
+        int available=Math.Max(0,tabStrip.ClientSize.Width-18);
+        int width=Math.Clamp(available/browserTabs.Count,76,224);
+        foreach(var tab in browserTabs)
+        {
+            tab.Holder.Width=width;
+            tab.TabButton.Width=Math.Max(48,width-30);
+            if(tab.Holder.Controls.Count>1)
+            {
+                var close=tab.Holder.Controls[1];
+                close.Width=26; close.Location=new Point(width-26,0);
+            }
+        }
+    }
+
+    private WebView2? Current()=>activeTab?.Web;
 
     private async Task AddTabAsync(string? url=null)
     {
@@ -240,7 +262,9 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         catch(Exception ex)
         {
             status.Text="WebView2 başlatılamadı";
-            MessageBox.Show("WebView2 Runtime başlatılamadı.\n\n"+ex.Message,"OYA Browser",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            MessageBox.Show("WebView2 Runtime başlatılamadı.
+
+"+ex.Message,"OYA Browser",MessageBoxButtons.OK,MessageBoxIcon.Error);
         }
     }
 
