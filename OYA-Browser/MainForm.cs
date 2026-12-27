@@ -262,9 +262,7 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         catch(Exception ex)
         {
             status.Text="WebView2 başlatılamadı";
-            MessageBox.Show("WebView2 Runtime başlatılamadı.
-
-"+ex.Message,"OYA Browser",MessageBoxButtons.OK,MessageBoxIcon.Error);
+            MessageBox.Show("WebView2 Runtime başlatılamadı.\n\n"+ex.Message,"OYA Browser",MessageBoxButtons.OK,MessageBoxIcon.Error);
         }
     }
 
