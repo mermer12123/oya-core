@@ -10,6 +10,7 @@ DefaultDirName={autopf}\OYA Browser
 DefaultGroupName=OYA Browser
 OutputDir=..\publish
 OutputBaseFilename=OYABrowserSetup
+SetupIconFile=..\OYA-Browser\OYA-Browser.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
