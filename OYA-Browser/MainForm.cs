@@ -80,7 +80,8 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
 
         var side = new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, WrapContents=false, BackColor=Color.FromArgb(22,22,27), Padding=new Padding(6,12,6,6), Margin=Padding.Empty };
-        var sideHome=MakeButton("⌂",40); var sideFav=MakeButton("☆",40); var sideHistory=MakeButton("◷",40);
+        var sideHome=MakeButton("\uE80F",40); var sideFav=MakeButton("\uE734",40); var sideHistory=MakeButton("\uE81C",40);
+        foreach(var iconButton in new[]{sideHome,sideFav,sideHistory}) iconButton.Font=new Font("Segoe MDL2 Assets",12F);
         side.Controls.AddRange(new Control[]{sideHome,sideFav,sideHistory});
         root.Controls.Add(side,0,0); root.SetRowSpan(side,3);
 
@@ -89,7 +90,7 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         tabStrip.FlowDirection=FlowDirection.LeftToRight; tabStrip.WrapContents=false; tabStrip.AutoScroll=false;
         tabStrip.SizeChanged+=(_,_)=>ResizeTabItems();
         tabStrip.Padding=new Padding(7,5,7,2); tabStrip.Margin=Padding.Empty;
-        var newTabButton=MakeButton("+",34); newTabButton.Height=28; newTabButton.Margin=new Padding(3,0,3,0);
+        var newTabButton=MakeButton("\uE710",34); newTabButton.Font=new Font("Segoe MDL2 Assets",12F); newTabButton.Height=28; newTabButton.Margin=new Padding(3,0,3,0);
         newTabButton.Click+=async(_,_)=>await AddTabAsync();
         tabStrip.Controls.Add(newTabButton);
         var windowButtons=new FlowLayoutPanel { Dock=DockStyle.Right, Width=138, Height=40, FlowDirection=FlowDirection.LeftToRight,
@@ -118,12 +119,13 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
 
         // Chrome-style navigation controls: icons, compact spacing and useful tooltips.
-        var back=MakeButton("←",40);
-        var forward=MakeButton("→",40);
-        var reload=MakeButton("⟳",40);
-        var home=MakeButton("⌂",40);
-        var bookmark=MakeButton("☆",38);
-        var menu=MakeButton("⋮",38);
+        var back=MakeButton("\uE72B",40);
+        var forward=MakeButton("\uE72A",40);
+        var reload=MakeButton("\uE72C",40);
+        var home=MakeButton("\uE80F",40);
+        var bookmark=MakeButton("\uE734",38);
+        var menu=MakeButton("\uE712",38);
+        foreach(var iconButton in new[]{back,forward,reload,home,bookmark,menu}) iconButton.Font=new Font("Segoe MDL2 Assets",12F);
         var tips=new ToolTip();
         tips.SetToolTip(back,"Geri");
         tips.SetToolTip(forward,"İleri");
@@ -136,7 +138,7 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         var addressInner=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1, BackColor=Color.Transparent, Margin=Padding.Empty, Padding=Padding.Empty };
         addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,28));
         addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        var addressIcon=new Label { Text="🔒", Dock=DockStyle.Fill, ForeColor=Color.FromArgb(189,193,198), Font=new Font("Segoe UI Emoji",9F), TextAlign=ContentAlignment.MiddleCenter, Margin=Padding.Empty };
+        var addressIcon=new Label { Text="\uE72E", Dock=DockStyle.Fill, ForeColor=Color.FromArgb(189,193,198), Font=new Font("Segoe MDL2 Assets",10F), TextAlign=ContentAlignment.MiddleCenter, Margin=Padding.Empty };
         address.Dock=DockStyle.Fill; address.Margin=Padding.Empty; address.BackColor=Color.FromArgb(32,33,36);
         address.ForeColor=Color.White; address.BorderStyle=BorderStyle.None; address.Font=new Font("Segoe UI",9F);
         address.PlaceholderText="Google'da arayın veya URL yazın";
@@ -161,12 +163,12 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
             var title=Current()?.CoreWebView2?.DocumentTitle;
             if(!bookmarks.Any(x=>x.Url==current))
                 bookmarks.Add((string.IsNullOrWhiteSpace(title)?current:title,current));
-            bookmark.Text="★";
+            bookmark.Text="\uE735";
             bookmarkMenu.Items.Clear();
             foreach(var item in bookmarks)
                 bookmarkMenu.Items.Add(item.Title,null,(_,_)=>NavigateCurrent(item.Url));
             bookmarkMenu.Items.Add(new ToolStripSeparator());
-            bookmarkMenu.Items.Add("Yer imlerini temizle",null,(_,_)=>{bookmarks.Clear();bookmark.Text="☆";});
+            bookmarkMenu.Items.Add("Yer imlerini temizle",null,(_,_)=>{bookmarks.Clear();bookmark.Text="\uE734";});
             bookmarkMenu.Show(bookmark,new Point(0,bookmark.Height));
         };
 
@@ -282,7 +284,7 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
     {
         var web=new WebView2 { Dock=DockStyle.Fill, DefaultBackgroundColor=dark };
         var tabButton=MakeTabButton("Yeni sekme");
-        var closeButton=MakeButton("×",28); closeButton.Height=27;
+        var closeButton=MakeButton("\uE8BB",28); closeButton.Font=new Font("Segoe MDL2 Assets",9F); closeButton.Height=27;
         var holder=new Panel { Width=224, Height=30, Margin=new Padding(2,0,2,0), BackColor=Color.Transparent };
         tabButton.Location=new Point(0,0); closeButton.Location=new Point(192,0); closeButton.Width=28;
         holder.Controls.Add(tabButton); holder.Controls.Add(closeButton);
