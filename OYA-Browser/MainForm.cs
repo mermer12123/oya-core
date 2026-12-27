@@ -70,6 +70,9 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         b.FlatAppearance.BorderColor=Color.FromArgb(65,65,74);b.FlatAppearance.MouseOverBackColor=Color.FromArgb(78,34,42);return b;
     }
 
+    private Button MakeToolbarIconButton(ToolbarIcon icon,int width)
+        => new ToolbarIconButton(icon,width,surface);
+
     private void BuildLayout()
     {
         var root = new TableLayoutPanel { Dock=DockStyle.Fill, BackColor=dark, ColumnCount=2, RowCount=3, Margin=Padding.Empty, Padding=Padding.Empty };
@@ -119,13 +122,12 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
 
         // Chrome-style navigation controls: icons, compact spacing and useful tooltips.
-        var back=MakeButton("\uE72B",40);
-        var forward=MakeButton("\uE72A",40);
-        var reload=MakeButton("\uE72C",40);
-        var home=MakeButton("\uE80F",40);
-        var bookmark=MakeButton("\uE734",38);
-        var menu=MakeButton("\uE712",38);
-        foreach(var iconButton in new[]{back,forward,reload,home,bookmark,menu}) iconButton.Font=new Font("Segoe MDL2 Assets",12F);
+        var back=MakeToolbarIconButton(ToolbarIcon.Back,40);
+        var forward=MakeToolbarIconButton(ToolbarIcon.Forward,40);
+        var reload=MakeToolbarIconButton(ToolbarIcon.Reload,40);
+        var home=MakeToolbarIconButton(ToolbarIcon.Home,40);
+        var bookmark=MakeToolbarIconButton(ToolbarIcon.Bookmark,38);
+        var menu=MakeToolbarIconButton(ToolbarIcon.Menu,38);
         var tips=new ToolTip();
         tips.SetToolTip(back,"Geri");
         tips.SetToolTip(forward,"İleri");
@@ -360,5 +362,84 @@ internal sealed class RoundedPanel : Panel
         path.AddArc(0, Height - d - 1, d, d, 90, 90);
         path.CloseFigure();
         Region = new Region(path);
+    }
+}
+
+internal enum ToolbarIcon { Back, Forward, Reload, Home, Bookmark, Menu }
+
+internal sealed class ToolbarIconButton : Button
+{
+    private readonly ToolbarIcon icon;
+
+    public ToolbarIconButton(ToolbarIcon icon,int width,Color background)
+    {
+        this.icon=icon;
+        Text=string.Empty;
+        Width=width;
+        Height=32;
+        Margin=new Padding(3);
+        FlatStyle=FlatStyle.Flat;
+        BackColor=background;
+        ForeColor=Color.FromArgb(232,234,237);
+        Cursor=Cursors.Hand;
+        UseVisualStyleBackColor=false;
+        FlatAppearance.BorderColor=Color.FromArgb(65,65,74);
+        FlatAppearance.MouseOverBackColor=Color.FromArgb(78,34,42);
+        SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaintBackground(e);
+        var g=e.Graphics;
+        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        float x=ClientSize.Width/2f, y=ClientSize.Height/2f;
+        using var pen=new Pen(ForeColor,2.0f);
+        pen.StartCap=System.Drawing.Drawing2D.LineCap.Round;
+        pen.EndCap=System.Drawing.Drawing2D.LineCap.Round;
+        pen.LineJoin=System.Drawing.Drawing2D.LineJoin.Round;
+
+        switch(icon)
+        {
+            case ToolbarIcon.Back:
+                g.DrawLine(pen,x+6,y,x-6,y);
+                g.DrawLine(pen,x-6,y,x,y-6);
+                g.DrawLine(pen,x-6,y,x,y+6);
+                break;
+            case ToolbarIcon.Forward:
+                g.DrawLine(pen,x-6,y,x+6,y);
+                g.DrawLine(pen,x+6,y,x,y-6);
+                g.DrawLine(pen,x+6,y,x,y+6);
+                break;
+            case ToolbarIcon.Reload:
+                g.DrawArc(pen,x-7,y-7,14,14,42,285);
+                g.DrawLine(pen,x+6,y-7,x+7,y-1);
+                g.DrawLine(pen,x+6,y-7,x,y-6);
+                break;
+            case ToolbarIcon.Home:
+                g.DrawLine(pen,x-8,y-1,x,y-8);
+                g.DrawLine(pen,x,y-8,x+8,y-1);
+                g.DrawLine(pen,x-6,y-3,x-6,y+8);
+                g.DrawLine(pen,x+6,y-3,x+6,y+8);
+                g.DrawLine(pen,x-6,y+8,x+6,y+8);
+                g.DrawLine(pen,x-2,y+8,x-2,y+2);
+                g.DrawLine(pen,x+2,y+8,x+2,y+2);
+                break;
+            case ToolbarIcon.Bookmark:
+                g.DrawLine(pen,x-6,y-8,x+6,y-8);
+                g.DrawLine(pen,x-6,y-8,x-6,y+8);
+                g.DrawLine(pen,x+6,y-8,x+6,y+8);
+                g.DrawLine(pen,x-6,y+8,x,y+3);
+                g.DrawLine(pen,x+6,y+8,x,y+3);
+                break;
+            case ToolbarIcon.Menu:
+                using(var brush=new SolidBrush(ForeColor))
+                {
+                    g.FillEllipse(brush,x-8,y-1.7f,3.4f,3.4f);
+                    g.FillEllipse(brush,x-1.7f,y-1.7f,3.4f,3.4f);
+                    g.FillEllipse(brush,x+4.6f,y-1.7f,3.4f,3.4f);
+                }
+                break;
+        }
     }
 }
