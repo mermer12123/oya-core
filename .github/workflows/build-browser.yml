@@ -18,6 +18,22 @@ jobs:
         run: |
           dotnet restore OYA-Browser/OYA-Browser.csproj
           dotnet publish OYA-Browser/OYA-Browser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish/app
+      - name: Create OYA installer wizard artwork
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::new((Resolve-Path "OYA-Browser/OYA-Browser.ico"))
+          $source = $icon.ToBitmap()
+          $bitmap = [System.Drawing.Bitmap]::new(55, 55)
+          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+          $graphics.Clear([System.Drawing.Color]::White)
+          $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+          $graphics.DrawImage($source, 0, 0, 55, 55)
+          $bitmap.Save("installer/OYA-WizardSmall.bmp", [System.Drawing.Imaging.ImageFormat]::Bmp)
+          $graphics.Dispose()
+          $bitmap.Dispose()
+          $source.Dispose()
+          $icon.Dispose()
       - name: Download WebView2 runtime bootstrapper
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "publish/MicrosoftEdgeWebView2Setup.exe"
