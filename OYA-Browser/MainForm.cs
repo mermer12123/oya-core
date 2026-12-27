@@ -8,6 +8,7 @@ namespace OYABrowser;
 public sealed class MainForm : Form
 {
     private readonly List<BrowserTab> browserTabs = new();
+    private readonly List<(string Title,string Url)> bookmarks = new();
     private BrowserTab? activeTab;
     private readonly FlowLayoutPanel tabStrip = new();
     private readonly Panel topBar = new();
@@ -105,44 +106,76 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
 
         var toolbar=new Panel { Dock=DockStyle.Fill, BackColor=bar, Padding=new Padding(7,4,7,4), Margin=Padding.Empty };
         var row=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=7, RowCount=1, BackColor=bar, Margin=Padding.Empty };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,68));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,68));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,76));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,88));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,44));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,44));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,44));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,44));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,58));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
-        var back=MakeButton("Geri",64); var forward=MakeButton("İleri",64);
-        var reload=MakeButton("Yenile",72); var home=MakeButton("Ana sayfa",84);
-        var go=MakeButton("Git",52); var plus=MakeButton("+");
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,42));
+
+        // Chrome-style navigation controls: icons, compact spacing and useful tooltips.
+        var back=MakeButton("←",40);
+        var forward=MakeButton("→",40);
+        var reload=MakeButton("⟳",40);
+        var home=MakeButton("⌂",40);
+        var bookmark=MakeButton("☆",38);
+        var menu=MakeButton("⋮",38);
         var tips=new ToolTip();
-        tips.SetToolTip(back,"Önceki sayfaya dön");
-        tips.SetToolTip(forward,"Sonraki sayfaya git");
-        tips.SetToolTip(reload,"Açık sayfayı yenile");
-        tips.SetToolTip(home,"OYA ana sayfasını aç");
-        tips.SetToolTip(go,"Adrese git veya Google'da ara");
-        tips.SetToolTip(plus,"Yeni sekme aç");
-        var addressHost=new RoundedPanel { Dock=DockStyle.Fill, Margin=new Padding(5,2,5,2), BackColor=Color.FromArgb(32,33,36), CornerRadius=14, Padding=new Padding(10,0,10,0) };
+        tips.SetToolTip(back,"Geri");
+        tips.SetToolTip(forward,"İleri");
+        tips.SetToolTip(reload,"Yenile");
+        tips.SetToolTip(home,"Ana sayfa");
+        tips.SetToolTip(bookmark,"Bu sayfayı yer imlerine ekle");
+        tips.SetToolTip(menu,"Diğer seçenekler");
+
+        var addressHost=new RoundedPanel { Dock=DockStyle.Fill, Margin=new Padding(5,2,5,2), BackColor=Color.FromArgb(32,33,36), CornerRadius=16, Padding=new Padding(10,0,8,0) };
         var addressInner=new TableLayoutPanel { Dock=DockStyle.Fill, ColumnCount=2, RowCount=1, BackColor=Color.Transparent, Margin=Padding.Empty, Padding=Padding.Empty };
-        addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,28)); addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        var addressIcon=new Label { Text="ⓘ", Dock=DockStyle.Fill, ForeColor=Color.FromArgb(189,193,198), Font=new Font("Segoe UI",11F), TextAlign=ContentAlignment.MiddleCenter, Margin=Padding.Empty };
+        addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,28));
+        addressInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var addressIcon=new Label { Text="🔒", Dock=DockStyle.Fill, ForeColor=Color.FromArgb(189,193,198), Font=new Font("Segoe UI Emoji",9F), TextAlign=ContentAlignment.MiddleCenter, Margin=Padding.Empty };
         address.Dock=DockStyle.Fill; address.Margin=Padding.Empty; address.BackColor=Color.FromArgb(32,33,36);
         address.ForeColor=Color.White; address.BorderStyle=BorderStyle.None; address.Font=new Font("Segoe UI",9F);
-        address.PlaceholderText="Google’da arayın veya URL yazın";
+        address.PlaceholderText="Google'da arayın veya URL yazın";
         addressInner.Controls.Add(addressIcon,0,0); addressInner.Controls.Add(address,1,0); addressHost.Controls.Add(addressInner);
-        Control[] nav={back,forward,reload,home,addressHost,go,plus};
+
+        Control[] nav={back,forward,reload,home,addressHost,bookmark,menu};
         for(int i=0;i<nav.Length;i++){nav[i].Dock=DockStyle.Fill;nav[i].Margin=new Padding(3);row.Controls.Add(nav[i],i,0);}
         toolbar.Controls.Add(row); root.Controls.Add(toolbar,1,1);
+
+        var menuItems=new ContextMenuStrip();
+        menuItems.Items.Add("Yeni sekme",null,async(_,_)=>await AddTabAsync());
+        menuItems.Items.Add("Geçmiş",null,(_,_)=>NavigateCurrent("edge://history/"));
+        menuItems.Items.Add("İndirilenler",null,(_,_)=>NavigateCurrent("edge://downloads/"));
+        menuItems.Items.Add("Ayarlar",null,(_,_)=>NavigateCurrent("edge://settings/"));
+        menu.Click+=(_,_)=>menuItems.Show(menu, new Point(0,menu.Height));
+
+        var bookmarkMenu=new ContextMenuStrip();
+        bookmark.Click+=(_,_) =>
+        {
+            var current=Current()?.Source?.ToString();
+            if(string.IsNullOrWhiteSpace(current))return;
+            var title=Current()?.CoreWebView2?.DocumentTitle;
+            if(!bookmarks.Any(x=>x.Url==current))
+                bookmarks.Add((string.IsNullOrWhiteSpace(title)?current:title,current));
+            bookmark.Text="★";
+            bookmarkMenu.Items.Clear();
+            foreach(var item in bookmarks)
+                bookmarkMenu.Items.Add(item.Title,null,(_,_)=>NavigateCurrent(item.Url));
+            bookmarkMenu.Items.Add(new ToolStripSeparator());
+            bookmarkMenu.Items.Add("Yer imlerini temizle",null,(_,_)=>{bookmarks.Clear();bookmark.Text="☆";});
+            bookmarkMenu.Show(bookmark,new Point(0,bookmark.Height));
+        };
 
         contentArea.Dock=DockStyle.Fill; contentArea.BackColor=dark; contentArea.Margin=Padding.Empty;
         root.Controls.Add(contentArea,1,2); Controls.Add(root);
 
-        back.Click+=(_,_)=>activeTab?.Web.GoBack(); forward.Click+=(_,_)=>activeTab?.Web.GoForward();
+        back.Click+=(_,_)=>{if(activeTab?.Web.CanGoBack==true)activeTab.Web.GoBack();};
+        forward.Click+=(_,_)=>{if(activeTab?.Web.CanGoForward==true)activeTab.Web.GoForward();};
         reload.Click+=(_,_)=>activeTab?.Web.Reload(); home.Click+=async(_,_)=>await GoHomeAsync();
-        go.Click+=async(_,_)=>await NavigateAsync(); plus.Click+=async(_,_)=>await AddTabAsync();
         address.KeyDown+=async(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;await NavigateAsync();}};
         sideHome.Click+=async(_,_)=>await GoHomeAsync();
-        sideFav.Click+=(_,_)=>NavigateCurrent("https://www.google.com");
+        sideFav.Click+=(_,_)=>bookmark.PerformClick();
         sideHistory.Click+=(_,_)=>NavigateCurrent("edge://history/");
     }
 
