@@ -140,7 +140,10 @@ internal sealed class SetupForm : Form
             installPath = folder.Text.Trim();
             if (string.IsNullOrWhiteSpace(installPath)) { MessageBox.Show(this, "Lütfen kurulum klasörünü seçin.", "OYA Browser", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             page = 2; RenderPage();
-            await Task.Run(Install);
+            var makeDesktop = desktop.Checked;
+            var makeStartMenu = startMenu.Checked;
+            try { await Task.Run(() => Install(makeDesktop, makeStartMenu)); }
+            catch (Exception ex) { MessageBox.Show(this, "Kurulum tamamlanamadı:\\n" + ex.Message, "OYA Browser", MessageBoxButtons.OK, MessageBoxIcon.Error); page = 1; RenderPage(); return; }
             page = 3; RenderPage();
             return;
         }
@@ -151,7 +154,7 @@ internal sealed class SetupForm : Form
         }
     }
 
-    private void Install()
+    private void Install(bool makeDesktop, bool makeStartMenu)
     {
         Directory.CreateDirectory(installPath);
         using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("OYAInstaller.BrowserPayload.zip")!)
@@ -164,12 +167,12 @@ internal sealed class SetupForm : Form
         try { Process.Start(new ProcessStartInfo(runtime, "/silent /install") { UseShellExecute = true, Verb = "runas" })?.WaitForExit(); } catch { }
 
         var exe = Path.Combine(installPath, "OYA Browser.exe");
-        if (desktop.Checked)
+        if (makeDesktop)
         {
             var desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             CreateShortcut(Path.Combine(desktopPath, "OYA Browser.lnk"), exe);
         }
-        if (startMenu.Checked)
+        if (makeStartMenu)
         {
             var menu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "OYA Browser");
             Directory.CreateDirectory(menu);
