@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>OYABrowserSetup</AssemblyName>
+    <RootNamespace>OYAInstaller</RootNamespace>
+    <ApplicationIcon>..\OYA-Browser\OYA-Browser.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\publish\BrowserPayload.zip" LogicalName="OYAInstaller.BrowserPayload.zip" />
+    <EmbeddedResource Include="..\publish\MicrosoftEdgeWebView2Setup.exe" LogicalName="OYAInstaller.WebView2Setup.exe" />
+  </ItemGroup>
+</Project>
