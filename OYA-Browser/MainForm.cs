@@ -89,6 +89,9 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         tabStrip.FlowDirection=FlowDirection.LeftToRight; tabStrip.WrapContents=false; tabStrip.AutoScroll=false;
         tabStrip.SizeChanged+=(_,_)=>ResizeTabItems();
         tabStrip.Padding=new Padding(7,5,7,2); tabStrip.Margin=Padding.Empty;
+        var newTabButton=MakeButton("+",34); newTabButton.Height=28; newTabButton.Margin=new Padding(3,0,3,0);
+        newTabButton.Click+=async(_,_)=>await AddTabAsync();
+        tabStrip.Controls.Add(newTabButton);
         var windowButtons=new FlowLayoutPanel { Dock=DockStyle.Right, Width=138, Height=40, FlowDirection=FlowDirection.LeftToRight,
             WrapContents=false, BackColor=Color.FromArgb(21,21,26), Padding=Padding.Empty, Margin=Padding.Empty };
         var minimize=MakeWindowButton("—");
@@ -283,7 +286,7 @@ main{width:calc(100% - 64px);max-width:1600px;margin:0 auto 30px}.hero{display:g
         var holder=new Panel { Width=224, Height=30, Margin=new Padding(2,0,2,0), BackColor=Color.Transparent };
         tabButton.Location=new Point(0,0); closeButton.Location=new Point(192,0); closeButton.Width=28;
         holder.Controls.Add(tabButton); holder.Controls.Add(closeButton);
-        var tab=new BrowserTab(web,tabButton,holder); browserTabs.Add(tab); tabStrip.Controls.Add(holder); ResizeTabItems();
+        var tab=new BrowserTab(web,tabButton,holder); browserTabs.Add(tab); tabStrip.Controls.Add(holder); var newTabButton=tabStrip.Controls.Cast<Control>().FirstOrDefault(c=>c is Button b && b.Text=="+"); if(newTabButton is not null)tabStrip.Controls.SetChildIndex(newTabButton,tabStrip.Controls.Count-1); ResizeTabItems();
         tabButton.Click+=(_,_)=>SelectTab(tab); closeButton.Click+=(_,_)=>CloseTab(tab);
         SelectTab(tab);
         try
