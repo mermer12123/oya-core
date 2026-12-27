@@ -12,6 +12,7 @@ DefaultGroupName=OYA Browser
 OutputDir=..\publish
 OutputBaseFilename=OYABrowserSetup
 SetupIconFile=..\OYA-Browser\OYA-Browser.ico
+WizardSmallImageFile=OYA-WizardSmall.bmp
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -38,6 +39,12 @@ PreparingDesc=OYA Browser kuruluma hazırlanıyor...
 InstallingLabel=OYA Browser bilgisayarınıza yükleniyor
 FinishedHeadingLabel=Kurulum tamamlandı
 FinishedLabel=OYA Browser başarıyla kuruldu.\n\nTarayıcınızı hemen başlatabilir ve gezinmeye başlayabilirsiniz.
+ButtonNext=İleri
+ButtonBack=Geri
+ButtonInstall=Yükle
+ButtonFinish=Bitir
+ButtonCancel=İptal
+ButtonBrowse=Gözat
 
 [Tasks]
 Name: "desktopicon"; Description: "Masaüstünde kısayol oluştur"; GroupDescription: "Kısayollar:"; Flags: unchecked
