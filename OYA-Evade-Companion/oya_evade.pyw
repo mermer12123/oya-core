@@ -14,6 +14,7 @@ from urllib.error import URLError
 import mss
 from PIL import Image
 import pyautogui
+import pygetwindow
 
 pyautogui.FAILSAFE = True
 APP_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "OYA Evade Companion"
@@ -40,6 +41,7 @@ class OYAApp:
         self.chat_model = tk.StringVar(value=cfg.get("chat_model", DEFAULT_CHAT))
         self.vision_model = tk.StringVar(value=cfg.get("vision_model", DEFAULT_VISION))
         self.allow_keys = tk.BooleanVar(value=False)
+        self.target_window = tk.StringVar(value="")
         self.watch = False
         self.chat_busy = False
         self.keys_down = set()
@@ -93,6 +95,9 @@ class OYAApp:
         ttk.Separator(side).pack(fill="x", padx=12, pady=10)
         tk.Label(side, text="EVADE", bg="#191b20", fg="#ff5965",
                  font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=12, pady=(0, 6))
+        ttk.Button(side, text="Roblox pencerelerini bul", command=self.refresh_windows).pack(fill="x", padx=12, pady=3)
+        self.window_box = ttk.Combobox(side, textvariable=self.target_window, state="readonly")
+        self.window_box.pack(fill="x", padx=12, pady=3)
         ttk.Button(side, text="Ekranı izle", command=self.start_watch).pack(fill="x", padx=12, pady=3)
         ttk.Button(side, text="İzlemeyi durdur", command=self.stop_watch).pack(fill="x", padx=12, pady=3)
         ttk.Checkbutton(side, text="OYA'nın W/A/S/D ve boşluk kullanmasına izin ver",
@@ -169,10 +174,38 @@ class OYAApp:
             self.root.after(0, lambda: self.info.config(text="Model indirilemedi."))
             self.root.after(0, lambda: self.add_message("Sistem", "Model indirme hatası: " + str(exc)))
 
+    def refresh_windows(self):
+        titles = []
+        for win in pygetwindow.getAllWindows():
+            title = (win.title or '').strip()
+            if title and ('roblox' in title.lower() or 'evade' in title.lower()):
+                titles.append(title)
+        self.window_box['values'] = titles
+        if titles:
+            self.target_window.set(titles[0])
+            self.info.config(text='Roblox penceresi seçildi. OYA yalnızca seçilen pencerenin görüntüsünü analiz eder.')
+        else:
+            self.target_window.set('')
+            self.info.config(text='Roblox penceresi bulunamadı. Oyunu açıp tekrar ara.')
+
+    def selected_game_window(self):
+        title = self.target_window.get().strip()
+        if not title:
+            raise RuntimeError('Önce Roblox pencerelerini bulup bir pencere seç.')
+        matches = [w for w in pygetwindow.getWindowsWithTitle(title) if w.title == title]
+        if not matches:
+            raise RuntimeError('Seçilen Roblox penceresi bulunamıyor. Yeniden tara.')
+        win = matches[0]
+        if win.width < 200 or win.height < 150 or win.isMinimized:
+            raise RuntimeError('Roblox penceresi küçültülmüş veya görünür değil.')
+        return win
+
     def screenshot(self):
+        win = self.selected_game_window()
         with mss.mss() as screen:
-            shot = screen.grab(screen.monitors[1])
-            image = Image.frombytes("RGB", shot.size, shot.rgb)
+            region = {'left': max(0, win.left), 'top': max(0, win.top), 'width': win.width, 'height': win.height}
+            shot = screen.grab(region)
+            image = Image.frombytes('RGB', shot.size, shot.rgb)
         image.thumbnail((1152, 648))
         stream = io.BytesIO()
         image.save(stream, format="JPEG", quality=78)
@@ -180,6 +213,11 @@ class OYAApp:
 
     def start_watch(self):
         if self.watch:
+            return
+        try:
+            self.selected_game_window()
+        except Exception as exc:
+            messagebox.showwarning('OYA', str(exc))
             return
         self.watch = True
         self.status.config(text="● Ekran izleniyor", fg="#58d68d")
@@ -246,6 +284,16 @@ class OYAApp:
     def perform_keys(self, requested, seconds):
         allowed = {"w", "a", "s", "d", "space"}
         keys = {key for key in requested if key in allowed}
+        if not keys:
+            self.release_keys()
+            return
+        try:
+            win = self.selected_game_window()
+            win.activate()
+            time.sleep(0.15)
+        except Exception as exc:
+            self.root.after(0, lambda: self.add_message('Sistem', 'Oyun penceresi etkinleştirilemedi: ' + str(exc)))
+            return
         for key in keys:
             pyautogui.keyDown(key)
         self.keys_down = keys
