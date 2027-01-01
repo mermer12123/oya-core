@@ -5,6 +5,7 @@ import os
 import re
 import threading
 import time
+import webbrowser
 import tkinter as tk
 from tkinter import ttk, messagebox
 from pathlib import Path
@@ -93,6 +94,15 @@ class OYAApp:
         self.info.pack(anchor="w", padx=12, pady=7)
 
         ttk.Separator(side).pack(fill="x", padx=12, pady=10)
+        tk.Label(side, text="OYA HESABI", bg="#191b20", fg="#ff5965",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=12, pady=(0, 6))
+        ttk.Button(side, text="Roblox giriş sayfasını aç", command=self.open_roblox_login).pack(fill="x", padx=12, pady=3)
+        ttk.Button(side, text="Evade oyun sayfasını aç", command=self.open_evade_page).pack(fill="x", padx=12, pady=3)
+        tk.Label(side, text="OYA hesabıyla Roblox sitesinde giriş yap. Şifreni bu programa yazma veya kaydetme. Giriş ve güvenlik doğrulamasını Roblox sayfasında kendin tamamla; ardından Evade sayfasından oyuna katıl.",
+                 bg="#191b20", fg="#aeb0b8", wraplength=238, justify="left",
+                 font=("Segoe UI", 8)).pack(fill="x", padx=12, pady=(4, 8))
+
+        ttk.Separator(side).pack(fill="x", padx=12, pady=10)
         tk.Label(side, text="EVADE", bg="#191b20", fg="#ff5965",
                  font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=12, pady=(0, 6))
         ttk.Button(side, text="Roblox pencerelerini bul", command=self.refresh_windows).pack(fill="x", padx=12, pady=3)
@@ -102,7 +112,7 @@ class OYAApp:
         ttk.Button(side, text="İzlemeyi durdur", command=self.stop_watch).pack(fill="x", padx=12, pady=3)
         ttk.Checkbutton(side, text="OYA'nın W/A/S/D ve boşluk kullanmasına izin ver",
                         variable=self.allow_keys).pack(anchor="w", padx=12, pady=9)
-        tk.Label(side, text="Roblox hesabına giriş yapmaz. Sunucuya kendin katıl. Hareket izni kapalıyken yalnızca analiz yapar. Açıkken kısa tuş komutları verir; durdur düğmesi tuşları bırakır.",
+        tk.Label(side, text="Bu sürüm hesap bilgilerini almaz ve kendi başına giriş yapmaz. Roblox girişini ve oyuna katılmayı sen tamamlarsın. Hareket izni kapalıyken yalnızca analiz yapar; açıkken kısa tuş komutları verir.",
                  bg="#191b20", fg="#aeb0b8", wraplength=238, justify="left",
                  font=("Segoe UI", 8)).pack(side="bottom", padx=12, pady=14)
 
@@ -173,6 +183,14 @@ class OYAApp:
         except Exception as exc:
             self.root.after(0, lambda: self.info.config(text="Model indirilemedi."))
             self.root.after(0, lambda: self.add_message("Sistem", "Model indirme hatası: " + str(exc)))
+
+    def open_roblox_login(self):
+        webbrowser.open("https://www.roblox.com/login")
+        self.add_message("Sistem", "Roblox giriş sayfası açıldı. OYA hesabıyla Roblox'un kendi sayfasında giriş yap; şifreni OYA uygulamasına veya sohbete yazma.")
+
+    def open_evade_page(self):
+        webbrowser.open("https://www.roblox.com/games/9872472334/Evade")
+        self.add_message("Sistem", "Evade oyun sayfası açıldı. Roblox'ta OYA hesabının açık olduğundan emin ol ve oyuna katıl.")
 
     def refresh_windows(self):
         titles = []
