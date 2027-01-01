@@ -6,6 +6,7 @@ import re
 import threading
 import time
 import webbrowser
+from urllib.parse import quote
 import tkinter as tk
 from tkinter import ttk, messagebox
 from pathlib import Path
@@ -43,6 +44,7 @@ class OYAApp:
         self.vision_model = tk.StringVar(value=cfg.get("vision_model", DEFAULT_VISION))
         self.allow_keys = tk.BooleanVar(value=False)
         self.target_window = tk.StringVar(value="")
+        self.target_player = tk.StringVar(value="")
         self.watch = False
         self.chat_busy = False
         self.keys_down = set()
@@ -98,6 +100,9 @@ class OYAApp:
                  font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=12, pady=(0, 6))
         ttk.Button(side, text="Roblox giriş sayfasını aç", command=self.open_roblox_login).pack(fill="x", padx=12, pady=3)
         ttk.Button(side, text="Evade oyun sayfasını aç", command=self.open_evade_page).pack(fill="x", padx=12, pady=3)
+        tk.Label(side, text="Takip edilecek Roblox kullanıcı adı", bg="#191b20", fg="#cccccc").pack(anchor="w", padx=12, pady=(6, 0))
+        ttk.Entry(side, textvariable=self.target_player).pack(fill="x", padx=12, pady=(3, 4))
+        ttk.Button(side, text="Oyuncu profilini aç (sunucuya sen katıl)", command=self.open_target_profile).pack(fill="x", padx=12, pady=3)
         tk.Label(side, text="OYA hesabıyla Roblox sitesinde giriş yap. Şifreni bu programa yazma veya kaydetme. Giriş ve güvenlik doğrulamasını Roblox sayfasında kendin tamamla; ardından Evade sayfasından oyuna katıl.",
                  bg="#191b20", fg="#aeb0b8", wraplength=238, justify="left",
                  font=("Segoe UI", 8)).pack(fill="x", padx=12, pady=(4, 8))
@@ -192,6 +197,14 @@ class OYAApp:
         webbrowser.open("https://www.roblox.com/games/9872472334/Evade")
         self.add_message("Sistem", "Evade oyun sayfası açıldı. Roblox'ta OYA hesabının açık olduğundan emin ol ve oyuna katıl.")
 
+    def open_target_profile(self):
+        username = self.target_player.get().strip()
+        if not username:
+            messagebox.showinfo("OYA", "Önce takip etmek istediğin oyuncunun Roblox kullanıcı adını yaz.")
+            return
+        webbrowser.open("https://www.roblox.com/search/users?keyword=" + quote(username))
+        self.add_message("Sistem", "Roblox kullanıcı araması açıldı. Doğru profili seçip arkadaşlık/sunucuya katılma işlemini Roblox arayüzünden kendin yap. Profil araması tek başına aynı sunucuya katılmayı garanti etmez.")
+
     def refresh_windows(self):
         titles = []
         for win in pygetwindow.getAllWindows():
@@ -264,14 +277,20 @@ class OYAApp:
     def _observe_worker(self):
         try:
             image = self.screenshot()
+            target_name = self.target_player.get().strip()
             prompt = (
-                "Bu görüntü Roblox Evade oyunundan olabilir. Görüntüde gerçekten seçebildiğin "
-                "durumu Türkçe ve kısa anlat. Oyuncunun konumu veya tehdit net değilse bunu söyle. "
-                "Yalnızca çok açık ve güvenli bir yön hareketi gerekiyorsa kısa tuş komutu öner. "
-                "SADECE JSON döndür: "
-                '{"say":"Türkçe kısa cümle","keys":[],"seconds":0.35}. '
+                "Sen OYA adlı Evade oyun yardımcısısın. Bu, Roblox Evade oyun penceresinin ekran görüntüsü. "
+                "Hedef oyuncunun Roblox kullanıcı adı: " + (target_name or "belirtilmedi") + ". "
+                "Amacın ekrandaki hedef oyuncuyu takip etmeye çalışmak ve görünen Nextbot'lardan kaçınmaktır. "
+                "Önce görüntüde oyuncu karakterlerini, hedef oyuncunun adı görünüyorsa ad etiketini, Nextbot'ları, "
+                "duvarları ve açık kaçış yönlerini değerlendir. Hedef oyuncu veya Nextbot kesin seçilemiyorsa "
+                "hareket komutu verme. Tehdit yakın görünüyorsa görünen açık alana doğru kısa kaçış hareketi seç; "
+                "tehdit yoksa hedef oyuncuya doğru kısa yaklaşma hareketi seç. Kamera perspektifinden emin değilsen "
+                "boş tuş listesi döndür. Görmediğin şeyi uydurma. Türkçe kısa açıklama yap. "
+                "SADECE şu JSON biçiminde yanıt ver: "
+                '{"say":"Türkçe kısa durum","target_visible":false,"threat_visible":false,"keys":[],"seconds":0.3}. '
                 "keys yalnızca w,a,s,d,space olabilir; emin değilsen boş liste. "
-                "Komut süresi 0.25 ile 0.55 saniye arasında olsun."
+                "Komut süresi 0.25 ile 0.45 saniye arasında olsun. Uzun süreli tuş basma önerme."
             )
             body = json.dumps({
                 "model": self.vision_model.get().strip() or DEFAULT_VISION,
