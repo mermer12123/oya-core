@@ -1,0 +1,36 @@
+name: Build OYA Evade Companion
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "OYA-Evade-Companion/**"
+      - ".github/workflows/build-evade-companion.yml"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r OYA-Evade-Companion/requirements.txt
+          pip install pyinstaller
+      - name: Build executable
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onefile --name OYA-Evade-Companion --collect-all mss --collect-all PIL --collect-all pyautogui OYA-Evade-Companion/oya_evade.pyw
+      - name: Package
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item dist/OYA-Evade-Companion.exe release/
+          Copy-Item OYA-Evade-Companion/README.md release/
+          Compress-Archive -Path release/* -DestinationPath OYA-Evade-Companion-Windows.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OYA-Evade-Companion-Windows
+          path: OYA-Evade-Companion-Windows.zip
+          retention-days: 30
